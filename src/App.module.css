@@ -691,53 +691,159 @@
   white-space: nowrap;
 }
 
-/* ---------- Sobre Section ---------- */
+/* ---------- Sobre Section (Painel Quadrado Fluido) ---------- */
+
+@keyframes aboutBreathingZoom {
+  0% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+  35% {
+    transform: scale(1.1) translate3d(-1.2%, -1%, 0);
+  }
+  70% {
+    transform: scale(1.06) translate3d(1%, -0.6%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+}
+
+@keyframes aboutFrameFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-5px, 6px, 0);
+  }
+}
 
 .aboutGrid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 2.25rem;
+  gap: 2.5rem;
   align-items: center;
 }
 
-.aboutPortraitFrame {
+.aboutSquareStage {
   position: relative;
-  border-radius: 24px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  padding: 1.5rem 1.5rem 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
+  width: min(100%, 440px);
+  margin: 0 auto;
+  padding: 0.65rem;
+  perspective: 1100px;
 }
 
-.aboutPortraitBackdrop {
-  position: relative;
-  width: 100%;
-  max-width: 320px;
-  display: flex;
-  justify-content: center;
-}
-
-.aboutPortraitBackdrop::before {
-  content: '';
+.aboutSquareAccent {
   position: absolute;
-  inset: 14% 8% 0;
-  border-radius: 18px 18px 0 0;
-  background: linear-gradient(180deg, var(--accent-tint) 0%, transparent 100%);
-  border: 1px solid var(--border-subtle);
-  border-bottom: none;
+  inset: 1.25rem 0 0 1.25rem;
+  border-radius: 26px;
+  border: 1.5px solid var(--accent-soft);
+  background: linear-gradient(145deg, var(--accent-tint) 0%, transparent 65%);
+  opacity: 0.72;
+  pointer-events: none;
+  animation: aboutFrameFloat 10s ease-in-out infinite;
 }
 
-.aboutPortraitImg {
+.aboutSquareCard {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 290px;
-  height: auto;
-  filter: var(--shadow-portrait);
+  aspect-ratio: 1 / 1;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
+  will-change: transform;
+}
+
+.aboutSquareCard:hover {
+  box-shadow: 0 24px 48px rgba(34, 40, 49, 0.24);
+}
+
+.aboutSquareImgWrap {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aboutSquareCard:hover .aboutSquareImgWrap {
+  transform: scale(1.045);
+}
+
+.aboutSquareImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  animation: aboutBreathingZoom 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+.aboutSquareSheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0) 28%,
+    rgba(238, 238, 238, 0.14) 48%,
+    rgba(118, 171, 174, 0.1) 56%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  transform: translateX(-110%);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aboutSquareCard:hover .aboutSquareSheen {
+  transform: translateX(110%);
+}
+
+.aboutSquareVignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(34, 40, 49, 0) 56%,
+    rgba(34, 40, 49, 0.58) 100%
+  );
+}
+
+.aboutSquareCaption {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.95rem;
+  border-radius: 14px;
+  background: rgba(34, 40, 49, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(238, 238, 238, 0.16);
+  color: #eeeeee;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.aboutSquareCaption i {
+  color: var(--color-teal);
+  font-size: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aboutSquareAccent,
+  .aboutSquareImg {
+    animation: none;
+  }
 }
 
 .aboutPillars {

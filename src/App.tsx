@@ -152,6 +152,8 @@ const PROFESSIONAL_INFO = {
     import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/hugohpsicologo/',
   // Foto oficial enviada pelo cliente, com fundo removido em public/hugo-sem-fundo.png
   fotoSemFundoUrl: '/hugo-sem-fundo.png',
+  // Segunda foto editorial para a seção Sobre o profissional
+  fotoSobreUrl: '/hugo-sobre.jpg',
 } as const;
 
 /**
@@ -485,6 +487,10 @@ export function App(): React.ReactElement {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState<boolean>(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [aboutTilt, setAboutTilt] = useState<{ rotateX: number; rotateY: number }>({
+    rotateX: 0,
+    rotateY: 0,
+  });
 
   /* ---------- Estado Compartilhado da Plataforma (Nuvem Vercel/Postgres <-> Pré-visualização Local) ---------- */
   const [apiMode, setApiMode] = useState<ApiSyncMode>('checking');
@@ -1751,16 +1757,43 @@ export function App(): React.ReactElement {
           <section id="sobre" className={`${styles.section} ${styles.sectionAlt}`}>
             <div className={styles.container}>
               <div className={styles.aboutGrid}>
-                <div className={styles.aboutPortraitFrame} data-aos="fade-up">
-                  <div className={styles.aboutPortraitBackdrop}>
-                    <img
-                      src={PROFESSIONAL_INFO.fotoSemFundoUrl}
-                      alt="Psicólogo Hugo Henrique Amâncio Nascimento em atendimento acolhedor"
-                      className={styles.aboutPortraitImg}
-                      loading="lazy"
-                      width={681}
-                      height={1024}
-                    />
+                <div className={styles.aboutSquareStage} data-aos="fade-up">
+                  <div className={styles.aboutSquareAccent} aria-hidden="true" />
+                  <div
+                    className={styles.aboutSquareCard}
+                    style={{
+                      transform: `rotateX(${aboutTilt.rotateX}deg) rotateY(${aboutTilt.rotateY}deg)`,
+                    }}
+                    onMouseMove={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const xRatio = (e.clientX - rect.left) / rect.width - 0.5;
+                      const yRatio = (e.clientY - rect.top) / rect.height - 0.5;
+                      setAboutTilt({
+                        rotateX: Number((-yRatio * 8).toFixed(2)),
+                        rotateY: Number((xRatio * 8).toFixed(2)),
+                      });
+                    }}
+                    onMouseLeave={() => setAboutTilt({ rotateX: 0, rotateY: 0 })}
+                  >
+                    <div className={styles.aboutSquareImgWrap}>
+                      <img
+                        src={PROFESSIONAL_INFO.fotoSobreUrl}
+                        alt="Psicólogo Hugo Henrique Amâncio Nascimento em momento de estudo e escuta reflexiva"
+                        className={styles.aboutSquareImg}
+                        loading="lazy"
+                        width={768}
+                        height={1024}
+                      />
+                    </div>
+                    <div className={styles.aboutSquareSheen} aria-hidden="true" />
+                    <div className={styles.aboutSquareVignette} aria-hidden="true" />
+                    <div className={styles.aboutSquareCaption}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <i className="bx bx-book-heart" aria-hidden="true" />
+                        Escuta ativa e acolhimento
+                      </span>
+                      <span>CRP {PROFESSIONAL_INFO.crp}</span>
+                    </div>
                   </div>
                 </div>
 
