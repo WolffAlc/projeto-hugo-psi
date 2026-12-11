@@ -3,6 +3,9 @@
   publish = "dist"
   functions = "netlify/functions"
 
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "NOTIFICATION_TO_EMAIL,VITE_INSTAGRAM_URL,SMTP_HOST,SMTP_PORT,SMTP_USER"
+
 [functions]
   node_bundler = "esbuild"
   external_node_modules = ["pg", "nodemailer"]
