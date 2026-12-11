@@ -1721,6 +1721,49 @@
    Responsive Breakpoints (Mobile-First: 320px, 375px, 425px, 768px, 1024px, 1440px+)
    ========================================================================== */
 
+@media (max-width: 767px) {
+  .heroActions,
+  .actionRow,
+  .tabBar,
+  .optionPills,
+  .footerLinks {
+    justify-content: center;
+  }
+
+  .adminTopBanner .actionRow,
+  .contactFormCard .actionRow {
+    width: 100%;
+  }
+
+  .heroActions .btn,
+  .actionRow .btn,
+  .modalityCard .btn,
+  .differentialBanner .btn,
+  .bookingWrapper form > .btn,
+  .summaryBox .btn,
+  .contactFormCard .actionRow .btn,
+  .adminGateCard .btn,
+  .adminContentCard form > .btn,
+  .adminContentCard > div > .btn,
+  .adminContentCard .serviceTopBar .btn,
+  .adminTopBanner .actionRow .btn {
+    display: flex;
+    width: 100%;
+    max-width: 320px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .differentialBanner .btn {
+    align-self: center;
+  }
+
+  .footerBottom {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
 @media (min-width: 375px) {
   .container {
     padding: 0 1.2rem;

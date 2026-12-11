@@ -2787,55 +2787,17 @@ export function App(): React.ReactElement {
            ================================================================== */
         <main id="conteudo-principal" className={styles.adminShell}>
           <div className={styles.container}>
-            <div className={styles.adminTopBanner}>
-              <div>
-                <span className={styles.eyebrow}>
-                  <i className="bx bx-lock-alt" aria-hidden="true" />
-                  Painel Administrativo Exclusivo
-                </span>
-                <h1 className={styles.sectionTitle} style={{ marginBottom: '0.25rem', fontSize: '1.65rem' }}>
-                  Gestão de Consultório — {PROFESSIONAL_INFO.nomeCurto}
-                </h1>
-                <p className={styles.pillarText}>
-                  {apiMode === 'cloud'
-                    ? 'Área restrita para gestão de agenda, confirmações, pacientes e controle financeiro.'
-                    : 'Modo de visualização local. Dados estritamente administrativos — sem prontuário clínico.'}
-                </p>
-              </div>
-
-              <div className={styles.actionRow}>
-                {adminUnlocked && (
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${styles.btnGhost} ${styles.btnSm}`}
-                    onClick={() => void handleAdminLock()}
-                  >
-                    <i className="bx bx-lock" aria-hidden="true" /> Bloquear painel
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
-                  onClick={() => setActiveView('public')}
-                >
-                  <i className="bx bx-arrow-back" aria-hidden="true" /> Voltar ao site
-                </button>
-              </div>
-            </div>
-
             {!adminUnlocked ? (
               <form className={styles.adminGateCard} onSubmit={handleAdminUnlock}>
                 <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem' }}>
                   Acesso Administrativo
                 </h2>
                 <p className={styles.pillarText} style={{ marginBottom: '1.15rem' }}>
-                  {apiMode === 'cloud'
-                    ? 'Área exclusiva do psicólogo Hugo Nascimento. Insira sua senha para acessar a gestão do consultório.'
-                    : 'Área exclusiva do psicólogo Hugo Nascimento. Informe sua identificação para abrir a visualização local.'}
+                  Área exclusiva do psicólogo Hugo Nascimento.
                 </p>
                 <div className={styles.formGroup}>
                   <label htmlFor="admin-access" className={styles.label}>
-                    {apiMode === 'cloud' ? 'Senha de acesso' : 'Identificação de acesso'}
+                    Senha de acesso
                   </label>
                   <input
                     id="admin-access"
@@ -2846,12 +2808,50 @@ export function App(): React.ReactElement {
                     className={styles.input}
                   />
                 </div>
-                <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`}>
-                  <i className="bx bx-log-in" aria-hidden="true" /> Acessar painel
-                </button>
+                <div className={styles.actionRow}>
+                  <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`}>
+                    <i className="bx bx-log-in" aria-hidden="true" /> Acessar painel
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    onClick={() => setActiveView('public')}
+                  >
+                    <i className="bx bx-arrow-back" aria-hidden="true" /> Voltar ao site
+                  </button>
+                </div>
               </form>
             ) : (
-              <div className={styles.adminLayout}>
+              <>
+                <div className={styles.adminTopBanner}>
+                  <div>
+                    <h1 className={styles.sectionTitle} style={{ marginBottom: '0.2rem', fontSize: '1.5rem' }}>
+                      Gestão de Consultório — {PROFESSIONAL_INFO.nomeCurto}
+                    </h1>
+                    <p className={styles.pillarText}>
+                      Área exclusiva do psicólogo Hugo Nascimento.
+                    </p>
+                  </div>
+
+                  <div className={styles.actionRow}>
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnGhost} ${styles.btnSm}`}
+                      onClick={() => void handleAdminLock()}
+                    >
+                      <i className="bx bx-lock" aria-hidden="true" /> Bloquear painel
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
+                      onClick={() => setActiveView('public')}
+                    >
+                      <i className="bx bx-arrow-back" aria-hidden="true" /> Voltar ao site
+                    </button>
+                  </div>
+                </div>
+
+                <div className={styles.adminLayout}>
                 <aside className={styles.adminSidebar} aria-label="Menu administrativo">
                   {(
                     [
@@ -3538,6 +3538,7 @@ export function App(): React.ReactElement {
                   )}
                 </section>
               </div>
+              </>
             )}
           </div>
         </main>
