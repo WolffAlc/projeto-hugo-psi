@@ -12,6 +12,7 @@
   "dependencies": {
     "aos": "^2.3.4",
     "boxicons": "^2.1.4",
+    "nodemailer": "^6.9.16",
     "notyf": "^3.10.0",
     "pg": "^8.13.1",
     "react": "^18.3.1",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@types/aos": "^3.0.7",
     "@types/node": "^22.10.1",
+    "@types/nodemailer": "^6.4.17",
     "@types/pg": "^8.11.10",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

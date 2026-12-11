@@ -71,8 +71,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     if (!emailResult.sent) {
       res.status(503).json({
         error: 'EMAIL_SERVICE_UNCONFIGURED',
-        message:
-          'Serviço de envio de e-mail (RESEND_API_KEY) ainda não configurado no servidor.',
+        message: 'Serviço de envio automático por e-mail ainda não está ativo neste ambiente.',
       });
       return;
     }

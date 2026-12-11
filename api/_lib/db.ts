@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import nodemailer from 'nodemailer';
 import { Pool } from 'pg';
 
 export type Modality = 'Presencial' | 'Online';
@@ -372,21 +373,52 @@ export function checkAdminPassword(provided: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-/* ---------- Envio Real de E-mail via Resend API (Zero dependências extras) ---------- */
+/* ---------- Envio Real de E-mail (SMTP Gmail/Nodemailer ou Resend API) ---------- */
 
 export async function sendEmailNotification(params: {
   subject: string;
   html: string;
   replyTo?: string;
 }): Promise<{ sent: boolean; reason?: string }> {
+  const toAddress = process.env.NOTIFICATION_TO_EMAIL?.trim() || PROFESSIONAL_EMAIL;
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+
+  if (smtpUser && smtpPass) {
+    try {
+      const smtpHost = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
+      const smtpPort = Number(process.env.SMTP_PORT?.trim() || '465');
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+      });
+
+      await transporter.sendMail({
+        from: `Plataforma Hugo Psicologia <${smtpUser}>`,
+        to: toAddress,
+        replyTo: params.replyTo,
+        subject: params.subject,
+        html: params.html,
+      });
+      return { sent: true };
+    } catch (smtpErr) {
+      console.error('[SMTP Email Error]', smtpErr);
+      return { sent: false, reason: 'SMTP_SEND_FAILED' };
+    }
+  }
+
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
-    return { sent: false, reason: 'RESEND_API_KEY_NOT_CONFIGURED' };
+    return { sent: false, reason: 'EMAIL_NOT_CONFIGURED' };
   }
 
   const fromAddress =
     process.env.RESEND_FROM_EMAIL?.trim() || 'Plataforma Hugo Psicologia <onboarding@resend.dev>';
-  const toAddress = process.env.NOTIFICATION_TO_EMAIL?.trim() || PROFESSIONAL_EMAIL;
 
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',

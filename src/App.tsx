@@ -147,20 +147,19 @@ const PROFESSIONAL_INFO = {
   whatsappExibicao: '(81) 99333-0528',
   whatsappNumeroInternacional: '5581993330528',
   emailProfissional: 'hugon34808@gmail.com',
+  instagramHandle: '@hugohpsicologo',
+  instagramUrl:
+    import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/hugohpsicologo/',
   // Foto oficial enviada pelo cliente, com fundo removido em public/hugo-sem-fundo.png
   fotoSemFundoUrl: '/hugo-sem-fundo.png',
 } as const;
 
 /**
  * PLACEHOLDERS E INTEGRAÇÕES PENDENTES DE CONFIGURAÇÃO PELO CLIENTE:
- * - Instagram: perfil @ ainda não informado no briefing (item 47).
- * - Logotipo: cliente não possui logo em alta resolução (item 42); usando monograma tipográfico HHN.
- * - Endpoints reais de formulário e API administrativa: configuráveis via .env.
+ * - Logotipo: cliente não possui logo em alta resolução (item 42); usando monograma tipográfico HN.
  * - Pagamentos online: previstos para a 2ª etapa do projeto (itens 51, 52 e 58).
  */
 const PLACEHOLDERS = {
-  instagramUrl: import.meta.env.VITE_INSTAGRAM_URL || '',
-  instagramHandlePlaceholder: '@perfil.instagram (pendente de definição)',
   logoStatusNote: 'Monograma provisório — substituir quando o logotipo definitivo estiver disponível.',
 } as const;
 
@@ -2567,22 +2566,16 @@ export function App(): React.ReactElement {
                     </span>
                     <div>
                       <strong>Instagram Profissional</strong>
-                      {PLACEHOLDERS.instagramUrl ? (
-                        <p className={styles.pillarText}>
-                          <a
-                            href={PLACEHOLDERS.instagramUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.contactLink}
-                          >
-                            Acessar perfil no Instagram
-                          </a>
-                        </p>
-                      ) : (
-                        <p className={styles.pillarText}>
-                          {PLACEHOLDERS.instagramHandlePlaceholder}
-                        </p>
-                      )}
+                      <p className={styles.pillarText}>
+                        <a
+                          href={PROFESSIONAL_INFO.instagramUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.contactLink}
+                        >
+                          {PROFESSIONAL_INFO.instagramHandle}
+                        </a>
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -2724,8 +2717,8 @@ export function App(): React.ReactElement {
                       <i className="bx bx-info-circle" aria-hidden="true" />
                       <div>
                         <p style={{ margin: '0 0 0.65rem' }}>
-                          O envio automático de e-mail (`RESEND_API_KEY`) ainda não está
-                          configurado no servidor. Envie diretamente sem perder sua mensagem:
+                          O envio automático por e-mail não pôde ser concluído agora. Envie
+                          diretamente sem perder sua mensagem:
                         </p>
                         <div className={styles.actionRow}>
                           <a
@@ -2772,8 +2765,8 @@ export function App(): React.ReactElement {
                 </h1>
                 <p className={styles.pillarText}>
                   {apiMode === 'cloud'
-                    ? 'Conectado ao PostgreSQL via API Serverless (Vercel/Neon). Dados estritamente administrativos — sem prontuário clínico.'
-                    : 'Modo de pré-visualização local (localStorage). Configure DATABASE_URL no .env ou na Vercel para sincronizar em tempo real na web.'}
+                    ? 'Área restrita para gestão de agenda, confirmações, pacientes e controle financeiro.'
+                    : 'Modo de visualização local. Dados estritamente administrativos — sem prontuário clínico.'}
                 </p>
               </div>
 
@@ -2804,21 +2797,19 @@ export function App(): React.ReactElement {
                 </h2>
                 <p className={styles.pillarText} style={{ marginBottom: '1.15rem' }}>
                   {apiMode === 'cloud'
-                    ? 'Informe a senha administrativa configurada em ADMIN_PASSWORD para abrir o painel protegido por cookie HttpOnly.'
-                    : 'Banco PostgreSQL ainda não conectado (.env sem DATABASE_URL). Informe uma identificação para abrir em pré-visualização local:'}
+                    ? 'Área exclusiva do psicólogo Hugo Nascimento. Insira sua senha para acessar a gestão do consultório.'
+                    : 'Área exclusiva do psicólogo Hugo Nascimento. Informe sua identificação para abrir a visualização local.'}
                 </p>
                 <div className={styles.formGroup}>
                   <label htmlFor="admin-access" className={styles.label}>
-                    {apiMode === 'cloud'
-                      ? 'Senha administrativa'
-                      : `Identificação de sessão (ex.: CRP ${PROFESSIONAL_INFO.crp})`}
+                    {apiMode === 'cloud' ? 'Senha de acesso' : 'Identificação de acesso'}
                   </label>
                   <input
                     id="admin-access"
                     type="password"
                     value={adminAccessInput}
                     onChange={(e) => setAdminAccessInput(e.target.value)}
-                    placeholder="Digite sua identificação"
+                    placeholder="Digite sua senha"
                     className={styles.input}
                   />
                 </div>
@@ -3551,6 +3542,16 @@ export function App(): React.ReactElement {
                 WhatsApp: {PROFESSIONAL_INFO.whatsappExibicao}
                 <br />
                 E-mail: {PROFESSIONAL_INFO.emailProfissional}
+                <br />
+                Instagram:{' '}
+                <a
+                  href={PROFESSIONAL_INFO.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.contactLink}
+                >
+                  {PROFESSIONAL_INFO.instagramHandle}
+                </a>
               </p>
             </div>
           </div>

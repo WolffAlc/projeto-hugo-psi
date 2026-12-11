@@ -82,6 +82,7 @@
   position: relative;
   width: 100%;
   min-height: 100vh;
+  padding-top: 70px;
   overflow-x: hidden;
   background-color: var(--bg-page);
   color: var(--text-primary);
@@ -158,6 +159,7 @@
 .section {
   padding: 4rem 0;
   position: relative;
+  scroll-margin-top: 84px;
 }
 
 .sectionAlt {
@@ -318,8 +320,11 @@
 /* ---------- Header & Navigation ---------- */
 
 .header {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
   z-index: 100;
   background-color: var(--bg-header);
   backdrop-filter: blur(14px);
@@ -507,6 +512,7 @@
 .heroSection {
   padding: 2.5rem 0 3.5rem;
   position: relative;
+  scroll-margin-top: 84px;
 }
 
 .heroGrid {
