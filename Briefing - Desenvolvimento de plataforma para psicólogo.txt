@@ -1,0 +1,253 @@
+# BRIEFING — DESENVOLVIMENTO DE PLATAFORMA PARA PSICÓLOGO
+
+Olá! Tudo bem?
+
+Estou iniciando o levantamento de informações para desenvolver sua plataforma digital.
+
+O objetivo deste questionário é entender suas necessidades, preferências e expectativas para que o projeto seja desenvolvido de maneira personalizada, respeitando sua identidade profissional e proporcionando uma ótima experiência aos seus pacientes.
+
+Não é necessário utilizar termos técnicos. Responda da maneira mais natural possível.
+
+---
+
+## 1. INFORMAÇÕES PROFISSIONAIS
+
+**1. Nome completo:** 
+Hugo Henrique Amâncio Nascimento
+
+**2. Como deseja ser apresentado profissionalmente no site?**
+Sou psicólogo e desenvolvo minha atuação profissional a partir de uma perspectiva científica, ética e humanizada, compreendendo a saúde mental como uma dimensão fundamental do cuidado integral. Minha prática é orientada pela Terapia Cognitivo-Comportamental (TCC), abordagem que busca compreender as relações entre pensamentos, emoções e comportamentos, contribuindo para o desenvolvimento de estratégias de enfrentamento e promoção da saúde psicológica. Acredito na importância de oferecer um espaço de acolhimento, escuta qualificada e construção conjunta, respeitando a individualidade, a história e as necessidades de cada pessoa.
+
+**3. Qual é o seu CRP?**
+02/34808
+
+**4. Qual é a sua formação acadêmica?**
+Psicologia
+
+**5. Possui especializações ou pós-graduações? Quais?**
+Não
+
+**6. Há quanto tempo atua na área?**
+1 ano e 2 meses
+
+**7. Quais são suas principais abordagens terapêuticas?**
+TCC (Terapia Cognitiva-Comportamental)
+
+**8. Como você descreveria seu trabalho e sua forma de atendimento?**
+Meu trabalho é pautado na escuta ativa do paciente, contribuindo com a elaboração e reflexão do mesmo com relação as demandas que por ele são postas na terapia. Ofereço um espaço de acolhimento onde nele possibilito que o meu paciente se expresse livremente sem qualquer tipo de amarra social ou preconceito. Fundamento meus atendimentos em estudos recentes e na ética profissional. 
+
+**9. Possui uma biografia ou apresentação profissional pronta?**
+Psicólogo comprometido com a promoção da saúde mental e o cuidado integral ao indivíduo. Possuo experiência na área hospitalar e administrativa, atuando com acolhimento, escuta qualificada, estabelecimento de vínculos e à realização de intervenções psicológicas breves. Conciliando o olhar psicológico com uma atuação ética, humanizada e responsável. 
+
+---
+
+## 2. OBJETIVO DA PLATAFORMA
+
+**10. Qual é o principal objetivo do projeto?**
+- Apresentar meu trabalho profissionalmente.
+- Conseguir novos pacientes.
+- Facilitar o agendamento de consultas.
+- Divulgar meus serviços e especialidades.
+- Gerenciar minha agenda e atendimentos.
+- Gerenciar pacientes e informações administrativas.
+- Me apresentar como profissional.
+
+**11. O que você espera que uma pessoa faça ao acessar sua plataforma?**
+Que ela me conheça como profissional e possa se sentir confortável e confiante em contactar meus serviços
+
+**12. Você deseja apenas um site de apresentação ou um sistema com funcionalidades administrativas?**
+Ambos
+
+**13. Existe algum problema no seu processo atual de atendimento que gostaria de resolver com essa plataforma?**
+A capitação de novos clientes, no sentido de ter uma ponto mais direta de comunicação entre mim e eles. Preciso de um portifólio que além de me apresentar me aproxime dos meus futuros pacientes.
+---
+
+## 3. SERVIÇOS E ATENDIMENTOS
+
+**14. Quais serviços você oferece atualmente?**
+Psicoterapia
+
+**15. Qual público você atende?**
+
+- Crianças.
+- Adolescentes.
+- Adultos.
+- Idosos.
+
+**16. Quais modalidades de atendimento oferece?**
+
+- Presencial.
+- Online.
+- Ambas.
+
+**17. Caso ofereça atendimento presencial, qual é o endereço?**
+Rua coronel Manoel de Aquino, 359. (Em frente a AABB), Limoeiro, Pernambuco, Brasil
+
+**18. Qual é a duração média de uma consulta?**
+60 minutos
+
+**19. Você deseja apresentar os valores dos atendimentos no site?**
+120 reais
+
+**20. Existe algum diferencial do seu atendimento que gostaria de destacar?**
+Experiência com atendimentos voltados ao público masculino
+---
+
+## 4. AGENDAMENTO DE CONSULTAS
+
+**21. Como seus pacientes agendam consultas atualmente?**
+
+- WhatsApp.
+- Instagram.
+
+**22. Gostaria que o paciente pudesse agendar diretamente pelo site?**
+Sim
+
+**23. Como gostaria que funcionasse o agendamento?**
+- O paciente solicita um horário e você confirma manualmente.
+
+**24. Quais dias da semana você atende?**
+Segunda à Sábado
+
+**25. Quais são seus horários de atendimento?**
+08:00 às 18:00
+
+**26. Você trabalha com horários fixos ou variáveis?**
+Variáveis
+
+**27. Gostaria de receber notificações quando uma consulta fosse solicitada?**
+Sim
+
+**28. Deseja permitir cancelamento ou remarcação de consultas pela plataforma?**
+Sim
+---
+
+## 5. FUNCIONALIDADES ADMINISTRATIVAS
+
+Caso tenha interesse em um sistema de gestão, responda às perguntas abaixo.
+
+**29. Gostaria de possuir um painel administrativo exclusivo?**
+Sim
+
+**30. Quais funcionalidades seriam importantes?**
+
+- Dashboard com resumo dos atendimentos.
+- Gerenciamento de agenda.
+- Cadastro administrativo de pacientes.
+- Histórico de agendamentos.
+- Controle de consultas realizadas e canceladas.
+- Controle financeiro.
+- Relatórios.
+- Notificações.
+- Gerenciamento de horários disponíveis.
+- Gerenciamento de serviços.
+- Outros.
+
+**31. Você gostaria de permitir que os pacientes tivessem uma área de acesso própria?**
+Não
+
+**32. Deseja integração com Google Calendar ou outra ferramenta de agenda?**
+Sim
+
+**33. Utiliza atualmente algum sistema de gestão? Qual?**
+Não
+---
+
+## 6. IDENTIDADE VISUAL E PREFERÊNCIAS
+
+**34. Você já possui uma identidade visual profissional?**
+- Ainda não possuo.
+
+**35. Quais cores gostaria de utilizar?**
+rgb(34, 40, 49)
+rgb(49, 54, 63)
+rgb(118, 171, 174)
+rgb(238, 238, 238)
+
+**36. Existe alguma cor que não gostaria de utilizar?**
+Rosa
+
+**37. Qual estilo visual mais combina com sua identidade profissional?**
+
+- Minimalista e elegante.
+
+**38. Você prefere uma plataforma mais tradicional ou uma proposta visual mais moderna e diferenciada?**
+Moderna
+
+**39. Prefere um site predominantemente claro, escuro ou gostaria de ter as duas opções?**
+As duas opções
+
+**40. Possui algum site de referência cujo visual ou funcionalidades gostaria de utilizar como inspiração? Envie os links.**
+Não
+---
+
+## 7. CONTEÚDOS E MATERIAIS
+
+**41. Possui fotografias profissionais para utilizar no projeto?**
+Sim
+
+**42. Possui logotipo em boa resolução?**
+Não
+
+**43. Possui textos de apresentação dos serviços?**
+Não
+
+**44. Gostaria de incluir uma seção de perguntas frequentes?**
+Sim
+
+**45. Gostaria de publicar artigos, conteúdos ou orientações sobre psicologia?**
+Não
+
+**46. Possui depoimentos autorizados para divulgação, caso sejam compatíveis com as normas profissionais aplicáveis?**
+Não
+
+**47. Quais redes sociais profissionais deseja divulgar?**
+Instagram e Whatsapp
+---
+
+## 8. CONTATO E INTEGRAÇÕES
+
+**48. Qual é o número de WhatsApp profissional?**
+(81) 993330528
+
+**49. Qual é o e-mail profissional?**
+hugon34808@gmail.com
+
+**50. Deseja receber os contatos enviados pelo formulário por e-mail?**
+Sim
+
+**51. Utiliza alguma ferramenta de pagamento online? Qual?**
+Não
+
+**52. Gostaria de integrar a plataforma com outras ferramentas ou serviços?**
+Serviços de pagamento
+---
+
+## 9. DOMÍNIO E HOSPEDAGEM
+
+**53. Já possui domínio próprio? Exemplo: www.seunome.com.br**
+Não
+
+**54. Já possui hospedagem ou servidor contratado?**
+Não
+
+**55. Possui alguma preferência de endereço para o site?**
+Não
+---
+
+## 10. PRAZO E EXPECTATIVAS
+
+**56. Existe uma data desejada para disponibilizar o projeto?**
+Não
+
+**57. Existe alguma funcionalidade que considera indispensável para a primeira versão?**
+Agendamento das consultas pelos pacientes
+
+**58. Existe alguma funcionalidade que poderia ser implementada em uma segunda etapa?**
+Possibilidade/Métodos de pagamentos
+
+**59. Há alguma outra informação, preferência ou necessidade que não foi abordada neste questionário?
+Não
+---
+
+Obrigado pela disponibilidade!

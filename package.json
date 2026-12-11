@@ -1,0 +1,31 @@
+{
+  "name": "plataforma-psicologo-hugo-nascimento",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Plataforma digital profissional e painel de gestão administrativa para o psicólogo Hugo Henrique Amâncio Nascimento (CRP 02/34808).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc -p tsconfig.api.json --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "aos": "^2.3.4",
+    "boxicons": "^2.1.4",
+    "notyf": "^3.10.0",
+    "pg": "^8.13.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/aos": "^3.0.7",
+    "@types/node": "^22.10.1",
+    "@types/pg": "^8.11.10",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vercel/node": "^4.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}
