@@ -8,6 +8,7 @@ import {
   isDatabaseConfigured,
   mapAppointmentRow,
   mapServiceRow,
+  normalizeServicePackages,
   type AdminNotificationRow,
   type AdminPatientRow,
   type AppointmentStatus,
@@ -204,6 +205,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
       if (body.action === 'update_service') {
         const s = body.service;
+        const normalizedPackages = normalizeServicePackages(s.pacotes, s.valorReais);
+        const singleSessionPkg = normalizedPackages.find((p) => p.sessoes === 1);
+        const syncedValorReais = singleSessionPkg ? singleSessionPkg.valorReais : s.valorReais;
         await pool.query(
           `
           UPDATE service_config
@@ -212,7 +216,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
               duracao_minutos = $4,
               valor_reais = $5,
               modalidades_ativas = $6::jsonb,
-              ativo = $7,
+              diferencial = $7,
+              pacotes = $8::jsonb,
+              ativo = $9,
               updated_at = NOW()
           WHERE id = 'psicoterapia-tcc'
           `,
@@ -221,8 +227,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
             s.nome,
             s.descricao,
             s.duracaoMinutos,
-            s.valorReais,
+            syncedValorReais,
             JSON.stringify(s.modalidadesAtivas),
+            s.diferencial,
+            JSON.stringify(normalizedPackages),
             s.ativo,
           ]
         );

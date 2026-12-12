@@ -34,8 +34,8 @@ Plataforma profissional e painel administrativo desenvolvida em **React + TypeSc
      - `DATABASE_URL`: string de conexão do Neon/Supabase.
      - `ADMIN_PASSWORD`: senha forte do painel administrativo do psicólogo.
      - `ADMIN_SESSION_SECRET`: texto aleatório longo para assinatura dos cookies.
-     - `RESEND_API_KEY`: (opcional) chave para envio automático de e-mails ao `hugon34808@gmail.com`.
-     - `NOTIFICATION_TO_EMAIL`: `hugon34808@gmail.com`
+     - `RESEND_API_KEY`: (opcional) chave para envio automático de e-mails ao `hugohpsicologo@gmail.com`.
+     - `NOTIFICATION_TO_EMAIL`: `hugohpsicologo@gmail.com`
      - `VITE_INSTAGRAM_URL`: URL do Instagram profissional quando definido.
 3. **Alternativa na Vercel:** funciona nativamente com `api/*.ts` e `vercel.json` usando as mesmas variáveis de ambiente.
 

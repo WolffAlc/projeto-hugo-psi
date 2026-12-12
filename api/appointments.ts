@@ -8,6 +8,7 @@ import {
   handleApiError,
   isDatabaseConfigured,
   mapAppointmentRow,
+  normalizeServicePackages,
   sendEmailNotification,
   type AudienceGroup,
   type Modality,
@@ -21,6 +22,7 @@ interface CreateAppointmentBody {
   modalidade?: Modality;
   dataISO?: string;
   horario?: string;
+  pacoteId?: string;
   observacaoLogistica?: string;
 }
 
@@ -87,7 +89,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       await client.query('BEGIN');
 
       const serviceRes = await client.query(
-        `SELECT valor_reais, ativo, modalidades_ativas FROM service_config WHERE id = 'psicoterapia-tcc' LIMIT 1`
+        `SELECT valor_reais, pacotes, ativo, modalidades_ativas FROM service_config WHERE id = 'psicoterapia-tcc' LIMIT 1`
       );
       const service = serviceRes.rows[0];
       if (!service || !service.ativo) {
@@ -126,7 +128,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
       const id = generateId('appt');
       const protocolo = generateProtocol();
-      const valorReais = Number(service.valor_reais ?? 120);
+      const baseValorReais = Number(service.valor_reais ?? 120);
+      const pacotes = normalizeServicePackages(service.pacotes, baseValorReais);
+      const selectedPkg =
+        pacotes.find((p) => p.ativo && p.id === String(body.pacoteId ?? '')) ??
+        pacotes.find((p) => p.ativo) ??
+        pacotes[0];
+      const valorReais = selectedPkg ? selectedPkg.valorReais : baseValorReais;
+      const pacoteNome = selectedPkg ? selectedPkg.nome : 'Sessão individual';
       const nowISO = new Date().toISOString();
 
       const insertRes = await client.query(
@@ -134,11 +143,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         INSERT INTO appointments (
           id, protocolo, paciente_nome, paciente_telefone, paciente_email,
           publico, modalidade, data_iso, horario, status, pagamento_status,
-          valor_reais, observacao_logistica, criado_em_iso, atualizado_em_iso
+          valor_reais, pacote_nome, observacao_logistica, criado_em_iso, atualizado_em_iso
         ) VALUES (
           $1, $2, $3, $4, $5,
           $6, $7, $8::date, $9, 'pendente', 'pendente',
-          $10, $11, $12::timestamptz, $12::timestamptz
+          $10, $11, $12, $13::timestamptz, $13::timestamptz
         )
         RETURNING *
         `,
@@ -153,6 +162,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           dataISO,
           horario,
           valorReais,
+          pacoteNome,
           observacaoLogistica,
           nowISO,
         ]
@@ -190,7 +200,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         [
           generateId('notif'),
           'Nova solicitação de agendamento',
-          `${pacienteNome} solicitou ${modalidade} em ${dataISO} às ${horario} (Protocolo ${protocolo}).`,
+          `${pacienteNome} solicitou ${pacoteNome} (${modalidade}) em ${dataISO} às ${horario} (Protocolo ${protocolo}).`,
           nowISO,
         ]
       );
@@ -207,6 +217,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           <p><strong>Protocolo:</strong> ${created.protocolo}</p>
           <p><strong>Paciente:</strong> ${created.pacienteNome}</p>
           <p><strong>Público:</strong> ${created.publico}</p>
+          <p><strong>Plano / Pacote:</strong> ${created.pacoteNome || pacoteNome}</p>
           <p><strong>Modalidade:</strong> ${created.modalidade}</p>
           <p><strong>Data e horário solicitados:</strong> ${created.dataISO} às ${created.horario}</p>
           <p><strong>Telefone / WhatsApp:</strong> ${created.pacienteTelefone}</p>

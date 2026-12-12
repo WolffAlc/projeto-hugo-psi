@@ -52,6 +52,16 @@ interface AdminDataResponse {
   serviceConfig: ServiceConfig | null;
 }
 
+interface ServicePackage {
+  id: string;
+  nome: string;
+  sessoes: number;
+  valorReais: number;
+  descricao: string;
+  destaque: boolean;
+  ativo: boolean;
+}
+
 interface ServiceConfig {
   id: string;
   nome: string;
@@ -62,6 +72,7 @@ interface ServiceConfig {
   modalidadesAtivas: Modality[];
   publicosAtendidos: AudienceGroup[];
   diferencial: string;
+  pacotes: ServicePackage[];
   ativo: boolean;
 }
 
@@ -85,6 +96,7 @@ interface AppointmentRequest {
   status: AppointmentStatus;
   pagamentoStatus: PaymentStatus;
   valorReais: number;
+  pacoteNome?: string;
   observacaoLogistica: string;
   criadoEmISO: string;
   atualizadoEmISO: string;
@@ -129,6 +141,7 @@ interface ContactFormData {
 const PROFESSIONAL_INFO = {
   nomeCompleto: 'Hugo Henrique Amâncio Nascimento',
   nomeCurto: 'Hugo Nascimento',
+  nomeHeader: 'Hugo Henrique',
   crp: '02/34808',
   formacao: 'Psicologia',
   tempoAtuacao: '1 ano e 2 meses',
@@ -146,14 +159,27 @@ const PROFESSIONAL_INFO = {
   horariosAtendimentoResumo: '08:00 às 18:00 (horários variáveis)',
   whatsappExibicao: '(81) 99333-0528',
   whatsappNumeroInternacional: '5581993330528',
-  emailProfissional: 'hugon34808@gmail.com',
+  emailProfissional: 'hugohpsicologo@gmail.com',
   instagramHandle: '@hugohpsicologo',
   instagramUrl:
     import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/hugohpsicologo/',
   // Foto oficial enviada pelo cliente, com fundo removido em public/hugo-sem-fundo.png
   fotoSemFundoUrl: '/hugo-sem-fundo.png',
-  // Segunda foto editorial para a seção Sobre o profissional
-  fotoSobreUrl: '/hugo-sobre.jpg',
+  // Galeria rotativa para a seção Sobre o profissional
+  fotosSobre: [
+    {
+      url: '/hugo-sobre-1.jpg',
+      alt: 'Psicólogo Hugo Henrique Amâncio Nascimento com jaleco profissional em estúdio',
+    },
+    {
+      url: '/hugo-sobre-2.jpg',
+      alt: 'Psicólogo Hugo Henrique Amâncio Nascimento em retrato profissional com jaleco e camisa social preta',
+    },
+    {
+      url: '/hugo-sobre-3.jpg',
+      alt: 'Psicólogo Hugo Henrique Amâncio Nascimento sorrindo de jaleco com braços cruzados',
+    },
+  ],
 } as const;
 
 /**
@@ -194,6 +220,36 @@ const STORAGE_KEYS = {
   notifications: 'hugo_psicologia_notifications_v1',
 } as const;
 
+const DEFAULT_SERVICE_PACKAGES: ServicePackage[] = [
+  {
+    id: 'individual',
+    nome: 'Sessão individual',
+    sessoes: 1,
+    valorReais: 120,
+    descricao: 'Atendimento avulso com duração de 60 minutos, presencial ou online.',
+    destaque: false,
+    ativo: true,
+  },
+  {
+    id: 'mensal-4',
+    nome: 'Pacote mensal (4 sessões)',
+    sessoes: 4,
+    valorReais: 440,
+    descricao: 'Acompanhamento semanal com 4 sessões mensais.',
+    destaque: true,
+    ativo: true,
+  },
+  {
+    id: 'mensal-8',
+    nome: 'Pacote mensal (8 sessões)',
+    sessoes: 8,
+    valorReais: 840,
+    descricao: 'Acompanhamento intensivo com 8 sessões mensais.',
+    destaque: false,
+    ativo: true,
+  },
+];
+
 const DEFAULT_SERVICE: ServiceConfig = {
   id: 'psicoterapia-tcc',
   nome: 'Psicoterapia Individual',
@@ -205,8 +261,45 @@ const DEFAULT_SERVICE: ServiceConfig = {
   modalidadesAtivas: ['Presencial', 'Online'],
   publicosAtendidos: ['Crianças', 'Adolescentes', 'Adultos', 'Idosos'],
   diferencial: PROFESSIONAL_INFO.diferencial,
+  pacotes: DEFAULT_SERVICE_PACKAGES,
   ativo: true,
 };
+
+function normalizeServiceConfig(raw: Partial<ServiceConfig> | null | undefined): ServiceConfig {
+  const baseValor = typeof raw?.valorReais === 'number' ? raw.valorReais : DEFAULT_SERVICE.valorReais;
+  const rawPackages = Array.isArray(raw?.pacotes) && raw.pacotes.length > 0 ? raw.pacotes : null;
+  const pacotes: ServicePackage[] = rawPackages
+    ? rawPackages.map((pkg, idx) => ({
+        id: String(pkg.id || `pkg-${idx + 1}`).trim() || `pkg-${idx + 1}`,
+        nome: String(pkg.nome || `Plano ${idx + 1}`).trim(),
+        sessoes: Math.max(1, Math.round(Number(pkg.sessoes) || 1)),
+        valorReais: Math.max(0, Number(pkg.valorReais) || 0),
+        descricao: String(pkg.descricao ?? '').trim(),
+        destaque: Boolean(pkg.destaque),
+        ativo: pkg.ativo !== false,
+      }))
+    : DEFAULT_SERVICE_PACKAGES.map((pkg) =>
+        pkg.id === 'individual' ? { ...pkg, valorReais: baseValor } : { ...pkg }
+      );
+
+  const singleSession = pacotes.find((p) => p.sessoes === 1);
+
+  return {
+    ...DEFAULT_SERVICE,
+    ...(raw ?? {}),
+    duracaoMinutos: Math.max(15, Number(raw?.duracaoMinutos) || DEFAULT_SERVICE.duracaoMinutos),
+    valorReais: singleSession ? singleSession.valorReais : baseValor,
+    modalidadesAtivas:
+      Array.isArray(raw?.modalidadesAtivas) && raw.modalidadesAtivas.length > 0
+        ? raw.modalidadesAtivas
+        : DEFAULT_SERVICE.modalidadesAtivas,
+    publicosAtendidos:
+      Array.isArray(raw?.publicosAtendidos) && raw.publicosAtendidos.length > 0
+        ? raw.publicosAtendidos
+        : DEFAULT_SERVICE.publicosAtendidos,
+    pacotes,
+  };
+}
 
 const ALL_POSSIBLE_SLOTS = [
   '08:00',
@@ -458,7 +551,7 @@ const BrandIdentity: React.FC<BrandMarkProps> = ({ onClick }) => (
       HN
     </span>
     <span className={styles.brandText}>
-      <span className={styles.brandName}>{PROFESSIONAL_INFO.nomeCurto}</span>
+      <span className={styles.brandName}>{PROFESSIONAL_INFO.nomeHeader}</span>
       <span className={styles.brandCrp}>Psicólogo • CRP {PROFESSIONAL_INFO.crp}</span>
     </span>
   </button>
@@ -491,6 +584,7 @@ export function App(): React.ReactElement {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState<boolean>(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [aboutPhotoIndex, setAboutPhotoIndex] = useState<number>(0);
   const [aboutTilt, setAboutTilt] = useState<{ rotateX: number; rotateY: number }>({
     rotateX: 0,
     rotateY: 0,
@@ -500,8 +594,9 @@ export function App(): React.ReactElement {
   const [apiMode, setApiMode] = useState<ApiSyncMode>('checking');
   const [occupiedSlots, setOccupiedSlots] = useState<OccupiedSlot[]>([]);
   const [serviceConfig, setServiceConfig] = useState<ServiceConfig>(() =>
-    loadStorage<ServiceConfig>(STORAGE_KEYS.service, DEFAULT_SERVICE)
+    normalizeServiceConfig(loadStorage<Partial<ServiceConfig>>(STORAGE_KEYS.service, DEFAULT_SERVICE))
   );
+  const [selectedPackageId, setSelectedPackageId] = useState<string>('individual');
   const [availability, setAvailability] = useState<DayAvailability[]>(() =>
     loadStorage<DayAvailability[]>(STORAGE_KEYS.availability, DEFAULT_AVAILABILITY)
   );
@@ -587,7 +682,7 @@ export function App(): React.ReactElement {
       const { ok, data } = await apiRequest<PublicStateResponse>('/api/public-state');
       if (ok && data.connected) {
         setApiMode('cloud');
-        if (data.serviceConfig) setServiceConfig(data.serviceConfig);
+        if (data.serviceConfig) setServiceConfig(normalizeServiceConfig(data.serviceConfig));
         if (data.availability && data.availability.length > 0) {
           setAvailability(data.availability);
         }
@@ -607,7 +702,7 @@ export function App(): React.ReactElement {
       setPatients(data.patients);
       setNotifications(data.notifications);
       if (data.availability.length > 0) setAvailability(data.availability);
-      if (data.serviceConfig) setServiceConfig(data.serviceConfig);
+      if (data.serviceConfig) setServiceConfig(normalizeServiceConfig(data.serviceConfig));
     }
   }, []);
 
@@ -655,6 +750,14 @@ export function App(): React.ReactElement {
       }
     })();
   }, [refreshPublicState, refreshAdminData]);
+
+  useEffect(() => {
+    if (activeView !== 'public' || PROFESSIONAL_INFO.fotosSobre.length <= 1) return;
+    const intervalId = window.setInterval(() => {
+      setAboutPhotoIndex((prev) => (prev + 1) % PROFESSIONAL_INFO.fotosSobre.length);
+    }, 10000);
+    return () => window.clearInterval(intervalId);
+  }, [activeView]);
 
   useEffect(() => {
     const headerEl = headerRef.current;
@@ -738,6 +841,41 @@ export function App(): React.ReactElement {
   useEffect(() => {
     saveStorage(STORAGE_KEYS.service, serviceConfig);
   }, [serviceConfig]);
+
+  const activePackages = useMemo(() => {
+    const active = serviceConfig.pacotes.filter((p) => p.ativo);
+    return active.length > 0 ? active : serviceConfig.pacotes;
+  }, [serviceConfig.pacotes]);
+
+  const selectedPackage = useMemo(() => {
+    return activePackages.find((p) => p.id === selectedPackageId) ?? activePackages[0];
+  }, [activePackages, selectedPackageId]);
+
+  const singleSessionPrice = useMemo(() => {
+    const single = activePackages.find((p) => p.sessoes === 1);
+    return single ? single.valorReais : serviceConfig.valorReais;
+  }, [activePackages, serviceConfig.valorReais]);
+
+  const dynamicFaqItems = useMemo(() => {
+    const packageSummary = activePackages
+      .map((pkg) =>
+        pkg.sessoes > 1
+          ? `${pkg.nome}: ${formatCurrencyBRL(pkg.valorReais)} (${formatCurrencyBRL(
+              pkg.valorReais / pkg.sessoes
+            )} por sessão)`
+          : `${pkg.nome}: ${formatCurrencyBRL(pkg.valorReais)}`
+      )
+      .join(' • ');
+
+    return FAQ_ITEMS.map((item, idx) =>
+      idx === 1
+        ? {
+            ...item,
+            resposta: `Cada sessão tem duração média de ${serviceConfig.duracaoMinutos} minutos, tanto para atendimentos presenciais quanto online. Valores disponíveis: ${packageSummary}.`,
+          }
+        : item
+    );
+  }, [activePackages, serviceConfig.duracaoMinutos]);
 
   useEffect(() => {
     saveStorage(STORAGE_KEYS.notifications, notifications);
@@ -907,6 +1045,7 @@ export function App(): React.ReactElement {
               modalidade: bookingModality,
               dataISO: bookingDate,
               horario: bookingTime,
+              pacoteId: selectedPackage?.id,
               observacaoLogistica: bookingNote.trim(),
             }),
           }
@@ -954,7 +1093,8 @@ export function App(): React.ReactElement {
         horario: bookingTime,
         status: 'pendente',
         pagamentoStatus: 'pendente',
-        valorReais: serviceConfig.valorReais,
+        valorReais: selectedPackage ? selectedPackage.valorReais : serviceConfig.valorReais,
+        pacoteNome: selectedPackage ? selectedPackage.nome : 'Sessão individual',
         observacaoLogistica: bookingNote.trim(),
         criadoEmISO: nowISO,
         atualizadoEmISO: nowISO,
@@ -982,9 +1122,11 @@ export function App(): React.ReactElement {
 
       pushAdminNotification(
         'Nova solicitação de agendamento',
-        `${created.pacienteNome} solicitou ${created.modalidade} em ${formatDateBR(
-          created.dataISO
-        )} às ${created.horario} (Protocolo ${created.protocolo}).`,
+        `${created.pacienteNome} solicitou ${
+          created.pacoteNome || 'Sessão individual'
+        } (${created.modalidade}) em ${formatDateBR(created.dataISO)} às ${
+          created.horario
+        } (Protocolo ${created.protocolo}).`,
         'agendamento'
       );
 
@@ -1761,7 +1903,7 @@ export function App(): React.ReactElement {
                         <span className={styles.heroMetaLabel}>Sessão e valor</span>
                         <span className={styles.heroMetaValue}>
                           {serviceConfig.duracaoMinutos} min •{' '}
-                          {formatCurrencyBRL(serviceConfig.valorReais)}
+                          {formatCurrencyBRL(singleSessionPrice)}
                         </span>
                       </div>
                     </div>
@@ -1828,14 +1970,19 @@ export function App(): React.ReactElement {
                     onMouseLeave={() => setAboutTilt({ rotateX: 0, rotateY: 0 })}
                   >
                     <div className={styles.aboutSquareImgWrap}>
-                      <img
-                        src={PROFESSIONAL_INFO.fotoSobreUrl}
-                        alt="Psicólogo Hugo Henrique Amâncio Nascimento em momento de estudo e escuta reflexiva"
-                        className={styles.aboutSquareImg}
-                        loading="lazy"
-                        width={768}
-                        height={1024}
-                      />
+                      {PROFESSIONAL_INFO.fotosSobre.map((foto, index) => (
+                        <img
+                          key={foto.url}
+                          src={foto.url}
+                          alt={foto.alt}
+                          className={`${styles.aboutSquareImg} ${
+                            index === aboutPhotoIndex ? styles.aboutSquareImgActive : ''
+                          }`}
+                          loading={index === 0 ? 'eager' : 'lazy'}
+                          width={682}
+                          height={1024}
+                        />
+                      ))}
                     </div>
                     <div className={styles.aboutSquareSheen} aria-hidden="true" />
                     <div className={styles.aboutSquareVignette} aria-hidden="true" />
@@ -1944,15 +2091,81 @@ export function App(): React.ReactElement {
 
                     <div className={styles.servicePriceTag}>
                       <span className={styles.servicePriceValue}>
-                        {formatCurrencyBRL(serviceConfig.valorReais)}
+                        {formatCurrencyBRL(singleSessionPrice)}
                       </span>
                       <span className={styles.servicePriceDuration}>
-                        Sessão de {serviceConfig.duracaoMinutos} minutos
+                        Sessão avulsa • {serviceConfig.duracaoMinutos} minutos
                       </span>
                     </div>
                   </div>
 
                   <p className={styles.sectionSubtitle}>{serviceConfig.descricao}</p>
+
+                  <div>
+                    <h4 style={{ margin: '0 0 0.85rem', fontSize: '0.96rem' }}>
+                      Planos e pacotes de consultas
+                    </h4>
+                    <div className={styles.packageGrid}>
+                      {activePackages.map((pkg) => {
+                        const perSession = pkg.valorReais / Math.max(1, pkg.sessoes);
+                        const isSelected = selectedPackage?.id === pkg.id;
+                        return (
+                          <article
+                            key={pkg.id}
+                            className={`${styles.packageCard} ${
+                              isSelected ? styles.packageCardFeatured : ''
+                            }`}
+                            onClick={() => setSelectedPackageId(pkg.id)}
+                          >
+                            <div>
+                              <div className={styles.packageTopRow}>
+                                <span className={styles.packageSessionsPill}>
+                                  {pkg.sessoes === 1
+                                    ? '1 sessão'
+                                    : `${pkg.sessoes} sessões / mês`}
+                                </span>
+                                {pkg.destaque && (
+                                  <span className={styles.packageFeaturedBadge}>Recomendado</span>
+                                )}
+                              </div>
+                              <h5 className={styles.packageTitle}>{pkg.nome}</h5>
+                              <div className={styles.packagePrice}>
+                                {formatCurrencyBRL(pkg.valorReais)}
+                              </div>
+                              <span className={styles.packagePerSession}>
+                                {pkg.sessoes > 1
+                                  ? `${formatCurrencyBRL(perSession)} por sessão`
+                                  : `Sessão de ${serviceConfig.duracaoMinutos} minutos`}
+                              </span>
+                              {pkg.descricao && (
+                                <p className={styles.packageDesc}>{pkg.descricao}</p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              aria-pressed={isSelected}
+                              className={`${styles.btn} ${
+                                isSelected ? styles.btnPrimary : styles.btnSecondary
+                              } ${styles.btnSm}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setSelectedPackageId(pkg.id);
+                                scrollToSection('agendamento');
+                              }}
+                            >
+                              <i
+                                className={`bx ${
+                                  isSelected ? 'bx-check-circle' : 'bx-calendar-check'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              {isSelected ? 'Plano selecionado' : 'Escolher plano'}
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
 
                   <div>
                     <h4 style={{ margin: '0 0 0.85rem', fontSize: '0.96rem' }}>
@@ -2189,6 +2402,24 @@ export function App(): React.ReactElement {
                         </div>
                       </div>
 
+                      <div className={styles.formGroup}>
+                        <span className={styles.label}>Plano ou pacote desejado</span>
+                        <div className={styles.optionPills}>
+                          {activePackages.map((pkg) => (
+                            <button
+                              key={pkg.id}
+                              type="button"
+                              className={`${styles.optionPill} ${
+                                selectedPackage?.id === pkg.id ? styles.optionPillActive : ''
+                              }`}
+                              onClick={() => setSelectedPackageId(pkg.id)}
+                            >
+                              {pkg.nome} • {formatCurrencyBRL(pkg.valorReais)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div className={styles.formRow}>
                         <div className={styles.formGroup}>
                           <label htmlFor="booking-date" className={styles.label}>
@@ -2343,6 +2574,10 @@ export function App(): React.ReactElement {
                           <strong>{serviceConfig.nome}</strong>
                         </div>
                         <div className={styles.summaryRow}>
+                          <span>Plano</span>
+                          <strong>{selectedPackage?.nome || 'Sessão individual'}</strong>
+                        </div>
+                        <div className={styles.summaryRow}>
                           <span>Modalidade</span>
                           <strong>{bookingModality}</strong>
                         </div>
@@ -2360,7 +2595,9 @@ export function App(): React.ReactElement {
                           <span>Duração e valor</span>
                           <strong>
                             {serviceConfig.duracaoMinutos} min •{' '}
-                            {formatCurrencyBRL(serviceConfig.valorReais)}
+                            {formatCurrencyBRL(
+                              selectedPackage ? selectedPackage.valorReais : serviceConfig.valorReais
+                            )}
                           </strong>
                         </div>
 
@@ -2381,7 +2618,9 @@ export function App(): React.ReactElement {
                             </span>
                             <a
                               href={buildWhatsAppLink(
-                                `Olá, Hugo! Acabei de solicitar uma consulta pelo site.\nProtocolo: ${lastCreatedRequest.protocolo}\nModalidade: ${lastCreatedRequest.modalidade}\nData: ${formatDateBR(
+                                `Olá, Hugo! Acabei de solicitar uma consulta pelo site.\nProtocolo: ${lastCreatedRequest.protocolo}\nPlano: ${
+                                  lastCreatedRequest.pacoteNome || 'Sessão individual'
+                                }\nModalidade: ${lastCreatedRequest.modalidade}\nData: ${formatDateBR(
                                   lastCreatedRequest.dataISO
                                 )} às ${lastCreatedRequest.horario}\nNome: ${lastCreatedRequest.pacienteNome}`
                               )}
@@ -2559,7 +2798,7 @@ export function App(): React.ReactElement {
               </div>
 
               <div className={styles.faqList} data-aos="fade-up">
-                {FAQ_ITEMS.map((item, idx) => {
+                {dynamicFaqItems.map((item, idx) => {
                   const isOpen = openFaqIndex === idx;
                   return (
                     <article key={item.pergunta} className={styles.faqItem}>
@@ -3032,7 +3271,15 @@ export function App(): React.ReactElement {
                                     <br />
                                     <strong>{appt.horario}</strong>
                                   </td>
-                                  <td>{appt.modalidade}</td>
+                                  <td>
+                                    {appt.modalidade}
+                                    {appt.pacoteNome && (
+                                      <>
+                                        <br />
+                                        <small>{appt.pacoteNome}</small>
+                                      </>
+                                    )}
+                                  </td>
                                   <td>
                                     <span
                                       className={`${styles.statusBadge} ${
@@ -3411,7 +3658,7 @@ export function App(): React.ReactElement {
                   {/* 6. GERENCIAMENTO DE SERVIÇOS */}
                   {adminTab === 'servicos' && (
                     <div>
-                      <h2 style={{ marginTop: 0 }}>Gerenciamento do Serviço</h2>
+                      <h2 style={{ marginTop: 0 }}>Gerenciamento do Serviço e Pacotes</h2>
                       <div className={styles.formGroup}>
                         <label htmlFor="srv-name" className={styles.label}>
                           Nome do serviço
@@ -3428,20 +3675,25 @@ export function App(): React.ReactElement {
                       <div className={styles.formRow}>
                         <div className={styles.formGroup}>
                           <label htmlFor="srv-price" className={styles.label}>
-                            Valor da sessão (R$)
+                            Valor da sessão avulsa (R$)
                           </label>
                           <input
                             id="srv-price"
                             type="number"
                             min={0}
+                            step="0.01"
                             className={styles.input}
                             value={serviceConfig.valorReais}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const nextVal = Math.max(0, Number(e.target.value) || 0);
                               setServiceConfig((prev) => ({
                                 ...prev,
-                                valorReais: Number(e.target.value) || 0,
-                              }))
-                            }
+                                valorReais: nextVal,
+                                pacotes: prev.pacotes.map((pkg) =>
+                                  pkg.sessoes === 1 ? { ...pkg, valorReais: nextVal } : pkg
+                                ),
+                              }));
+                            }}
                           />
                         </div>
                         <div className={styles.formGroup}>
@@ -3464,6 +3716,19 @@ export function App(): React.ReactElement {
                         </div>
                       </div>
                       <div className={styles.formGroup}>
+                        <label htmlFor="srv-diff" className={styles.label}>
+                          Diferencial de atendimento
+                        </label>
+                        <input
+                          id="srv-diff"
+                          className={styles.input}
+                          value={serviceConfig.diferencial}
+                          onChange={(e) =>
+                            setServiceConfig((prev) => ({ ...prev, diferencial: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className={styles.formGroup}>
                         <label htmlFor="srv-desc" className={styles.label}>
                           Descrição exibida no site
                         </label>
@@ -3476,6 +3741,216 @@ export function App(): React.ReactElement {
                           }
                         />
                       </div>
+
+                      <div className={styles.formGroup}>
+                        <div className={styles.adminPackageHeader} style={{ marginBottom: '0.5rem' }}>
+                          <span className={styles.label}>Planos e pacotes de consultas</span>
+                          <div className={styles.actionRow}>
+                            <button
+                              type="button"
+                              className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
+                              onClick={() =>
+                                setServiceConfig((prev) => ({
+                                  ...prev,
+                                  pacotes: [
+                                    ...prev.pacotes,
+                                    {
+                                      id: `pkg-${Date.now()}`,
+                                      nome: `Novo pacote (${prev.pacotes.length + 1})`,
+                                      sessoes: 4,
+                                      valorReais: 400,
+                                      descricao: 'Pacote personalizado de acompanhamento.',
+                                      destaque: false,
+                                      ativo: true,
+                                    },
+                                  ],
+                                }))
+                              }
+                            >
+                              <i className="bx bx-plus" aria-hidden="true" />
+                              Adicionar pacote
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.btn} ${styles.btnGhost} ${styles.btnSm}`}
+                              onClick={() =>
+                                setServiceConfig((prev) => ({
+                                  ...prev,
+                                  valorReais: 120,
+                                  pacotes: DEFAULT_SERVICE_PACKAGES.map((p) => ({ ...p })),
+                                }))
+                              }
+                            >
+                              Restaurar padrão
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className={styles.adminPackageList}>
+                          {serviceConfig.pacotes.map((pkg, pkgIdx) => {
+                            const perSession = pkg.valorReais / Math.max(1, pkg.sessoes);
+                            return (
+                              <div key={pkg.id} className={styles.adminPackageCard}>
+                                <div className={styles.adminPackageHeader}>
+                                  <strong>
+                                    Plano {pkgIdx + 1}: {pkg.nome || 'Sem nome'}
+                                  </strong>
+                                  <div className={styles.actionRow}>
+                                    <span className={styles.adminPackageComputed}>
+                                      {formatCurrencyBRL(perSession)} / sessão
+                                    </span>
+                                    {serviceConfig.pacotes.length > 1 && (
+                                      <button
+                                        type="button"
+                                        className={`${styles.btn} ${styles.btnDangerSoft} ${styles.btnSm}`}
+                                        onClick={() =>
+                                          setServiceConfig((prev) => ({
+                                            ...prev,
+                                            pacotes: prev.pacotes.filter((p) => p.id !== pkg.id),
+                                          }))
+                                        }
+                                      >
+                                        Remover
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className={styles.formRow}>
+                                  <div className={styles.formGroup} style={{ marginBottom: 0 }}>
+                                    <label htmlFor={`pkg-name-${pkg.id}`} className={styles.label}>
+                                      Nome do plano / pacote
+                                    </label>
+                                    <input
+                                      id={`pkg-name-${pkg.id}`}
+                                      className={styles.input}
+                                      value={pkg.nome}
+                                      onChange={(e) =>
+                                        setServiceConfig((prev) => ({
+                                          ...prev,
+                                          pacotes: prev.pacotes.map((p) =>
+                                            p.id === pkg.id ? { ...p, nome: e.target.value } : p
+                                          ),
+                                        }))
+                                      }
+                                    />
+                                  </div>
+                                  <div className={styles.formRow}>
+                                    <div className={styles.formGroup} style={{ marginBottom: 0 }}>
+                                      <label htmlFor={`pkg-sess-${pkg.id}`} className={styles.label}>
+                                        Sessões
+                                      </label>
+                                      <input
+                                        id={`pkg-sess-${pkg.id}`}
+                                        type="number"
+                                        min={1}
+                                        className={styles.input}
+                                        value={pkg.sessoes}
+                                        onChange={(e) => {
+                                          const sessoes = Math.max(
+                                            1,
+                                            Math.round(Number(e.target.value) || 1)
+                                          );
+                                          setServiceConfig((prev) => ({
+                                            ...prev,
+                                            pacotes: prev.pacotes.map((p) =>
+                                              p.id === pkg.id ? { ...p, sessoes } : p
+                                            ),
+                                          }));
+                                        }}
+                                      />
+                                    </div>
+                                    <div className={styles.formGroup} style={{ marginBottom: 0 }}>
+                                      <label htmlFor={`pkg-val-${pkg.id}`} className={styles.label}>
+                                        Valor total (R$)
+                                      </label>
+                                      <input
+                                        id={`pkg-val-${pkg.id}`}
+                                        type="number"
+                                        min={0}
+                                        step="0.01"
+                                        className={styles.input}
+                                        value={pkg.valorReais}
+                                        onChange={(e) => {
+                                          const valorReais = Math.max(
+                                            0,
+                                            Number(e.target.value) || 0
+                                          );
+                                          setServiceConfig((prev) => ({
+                                            ...prev,
+                                            valorReais:
+                                              pkg.sessoes === 1 ? valorReais : prev.valorReais,
+                                            pacotes: prev.pacotes.map((p) =>
+                                              p.id === pkg.id ? { ...p, valorReais } : p
+                                            ),
+                                          }));
+                                        }}
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className={styles.formGroup} style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`pkg-desc-${pkg.id}`} className={styles.label}>
+                                    Descrição curta
+                                  </label>
+                                  <input
+                                    id={`pkg-desc-${pkg.id}`}
+                                    className={styles.input}
+                                    value={pkg.descricao}
+                                    onChange={(e) =>
+                                      setServiceConfig((prev) => ({
+                                        ...prev,
+                                        pacotes: prev.pacotes.map((p) =>
+                                          p.id === pkg.id ? { ...p, descricao: e.target.value } : p
+                                        ),
+                                      }))
+                                    }
+                                  />
+                                </div>
+
+                                <div className={styles.actionRow}>
+                                  <label className={styles.checkboxLabel}>
+                                    <input
+                                      type="checkbox"
+                                      checked={pkg.ativo}
+                                      onChange={(e) =>
+                                        setServiceConfig((prev) => ({
+                                          ...prev,
+                                          pacotes: prev.pacotes.map((p) =>
+                                            p.id === pkg.id
+                                              ? { ...p, ativo: e.target.checked }
+                                              : p
+                                          ),
+                                        }))
+                                      }
+                                    />
+                                    <span>Exibir este plano no site</span>
+                                  </label>
+                                  <label className={styles.checkboxLabel}>
+                                    <input
+                                      type="checkbox"
+                                      checked={pkg.destaque}
+                                      onChange={(e) =>
+                                        setServiceConfig((prev) => ({
+                                          ...prev,
+                                          pacotes: prev.pacotes.map((p) =>
+                                            p.id === pkg.id
+                                              ? { ...p, destaque: e.target.checked }
+                                              : p
+                                          ),
+                                        }))
+                                      }
+                                    />
+                                    <span>Destacar como recomendado</span>
+                                  </label>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
                       <div className={styles.formGroup}>
                         <span className={styles.label}>Modalidades ativas</span>
                         <div className={styles.optionPills}>

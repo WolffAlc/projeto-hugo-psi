@@ -9,6 +9,16 @@ export type AppointmentStatus = 'pendente' | 'confirmada' | 'realizada' | 'cance
 export type PaymentStatus = 'pendente' | 'pago' | 'isento';
 export type WeekdayKey = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab';
 
+export interface ServicePackageRow {
+  id: string;
+  nome: string;
+  sessoes: number;
+  valorReais: number;
+  descricao: string;
+  destaque: boolean;
+  ativo: boolean;
+}
+
 export interface ServiceConfigRow {
   id: string;
   nome: string;
@@ -19,6 +29,7 @@ export interface ServiceConfigRow {
   modalidadesAtivas: Modality[];
   publicosAtendidos: AudienceGroup[];
   diferencial: string;
+  pacotes: ServicePackageRow[];
   ativo: boolean;
 }
 
@@ -42,6 +53,7 @@ export interface AppointmentRow {
   status: AppointmentStatus;
   pagamentoStatus: PaymentStatus;
   valorReais: number;
+  pacoteNome?: string;
   observacaoLogistica: string;
   criadoEmISO: string;
   atualizadoEmISO: string;
@@ -66,8 +78,62 @@ export interface AdminNotificationRow {
   criadoEmISO: string;
 }
 
-const PROFESSIONAL_EMAIL = 'hugon34808@gmail.com';
+const PROFESSIONAL_EMAIL = 'hugohpsicologo@gmail.com';
 const SESSION_COOKIE_NAME = 'hugo_psi_admin_session';
+
+export const DEFAULT_SERVICE_PACKAGES: ServicePackageRow[] = [
+  {
+    id: 'individual',
+    nome: 'Sessão individual',
+    sessoes: 1,
+    valorReais: 120,
+    descricao: 'Atendimento avulso com duração de 60 minutos, presencial ou online.',
+    destaque: false,
+    ativo: true,
+  },
+  {
+    id: 'mensal-4',
+    nome: 'Pacote mensal (4 sessões)',
+    sessoes: 4,
+    valorReais: 440,
+    descricao: 'Acompanhamento semanal com 4 sessões mensais.',
+    destaque: true,
+    ativo: true,
+  },
+  {
+    id: 'mensal-8',
+    nome: 'Pacote mensal (8 sessões)',
+    sessoes: 8,
+    valorReais: 840,
+    descricao: 'Acompanhamento intensivo com 8 sessões mensais.',
+    destaque: false,
+    ativo: true,
+  },
+];
+
+export function normalizeServicePackages(
+  raw: unknown,
+  fallbackSinglePrice = 120
+): ServicePackageRow[] {
+  if (Array.isArray(raw) && raw.length > 0) {
+    const cleaned = raw
+      .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+      .map((item, idx) => ({
+        id: String(item.id || `pkg-${idx + 1}`).trim() || `pkg-${idx + 1}`,
+        nome: String(item.nome || `Plano ${idx + 1}`).trim(),
+        sessoes: Math.max(1, Math.round(Number(item.sessoes) || 1)),
+        valorReais: Math.max(0, Number(item.valorReais) || 0),
+        descricao: String(item.descricao ?? '').trim(),
+        destaque: Boolean(item.destaque),
+        ativo: item.ativo !== false,
+      }));
+    if (cleaned.length > 0) return cleaned;
+  }
+
+  return DEFAULT_SERVICE_PACKAGES.map((pkg) =>
+    pkg.id === 'individual' ? { ...pkg, valorReais: fallbackSinglePrice } : { ...pkg }
+  );
+}
 
 declare global {
   // eslint-disable-next-line no-var
@@ -113,9 +179,13 @@ export async function ensureSchema(): Promise<void> {
           modalidades_ativas JSONB NOT NULL DEFAULT '["Presencial", "Online"]'::jsonb,
           publicos_atendidos JSONB NOT NULL DEFAULT '["Crianças", "Adolescentes", "Adultos", "Idosos"]'::jsonb,
           diferencial TEXT NOT NULL,
+          pacotes JSONB NOT NULL DEFAULT '${JSON.stringify(DEFAULT_SERVICE_PACKAGES)}'::jsonb,
           ativo BOOLEAN NOT NULL DEFAULT TRUE,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+
+        ALTER TABLE service_config
+          ADD COLUMN IF NOT EXISTS pacotes JSONB NOT NULL DEFAULT '${JSON.stringify(DEFAULT_SERVICE_PACKAGES)}'::jsonb;
 
         CREATE TABLE IF NOT EXISTS availability_rules (
           day_key TEXT PRIMARY KEY,
@@ -138,10 +208,14 @@ export async function ensureSchema(): Promise<void> {
           status TEXT NOT NULL DEFAULT 'pendente',
           pagamento_status TEXT NOT NULL DEFAULT 'pendente',
           valor_reais NUMERIC(10, 2) NOT NULL DEFAULT 120.00,
+          pacote_nome TEXT NOT NULL DEFAULT 'Sessão individual',
           observacao_logistica TEXT NOT NULL DEFAULT '',
           criado_em_iso TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           atualizado_em_iso TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+
+        ALTER TABLE appointments
+          ADD COLUMN IF NOT EXISTS pacote_nome TEXT NOT NULL DEFAULT 'Sessão individual';
 
         CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_active_slot
           ON appointments (data_iso, horario)
@@ -171,7 +245,7 @@ export async function ensureSchema(): Promise<void> {
         `
         INSERT INTO service_config (
           id, nome, abordagem, descricao, duracao_minutos, valor_reais,
-          modalidades_ativas, publicos_atendidos, diferencial, ativo
+          modalidades_ativas, publicos_atendidos, diferencial, pacotes, ativo
         ) VALUES (
           'psicoterapia-tcc',
           'Psicoterapia Individual',
@@ -182,6 +256,7 @@ export async function ensureSchema(): Promise<void> {
           '["Presencial", "Online"]'::jsonb,
           '["Crianças", "Adolescentes", "Adultos", "Idosos"]'::jsonb,
           'Experiência com atendimentos voltados ao público masculino',
+          '${JSON.stringify(DEFAULT_SERVICE_PACKAGES)}'::jsonb,
           TRUE
         ) ON CONFLICT (id) DO NOTHING;
       `
@@ -257,6 +332,7 @@ export function mapAppointmentRow(row: Record<string, unknown>): AppointmentRow 
     status: String(row.status) as AppointmentStatus,
     pagamentoStatus: String(row.pagamento_status) as PaymentStatus,
     valorReais: Number(row.valor_reais),
+    pacoteNome: row.pacote_nome ? String(row.pacote_nome) : 'Sessão individual',
     observacaoLogistica: String(row.observacao_logistica ?? ''),
     criadoEmISO: new Date(String(row.criado_em_iso)).toISOString(),
     atualizadoEmISO: new Date(String(row.atualizado_em_iso)).toISOString(),
@@ -264,13 +340,14 @@ export function mapAppointmentRow(row: Record<string, unknown>): AppointmentRow 
 }
 
 export function mapServiceRow(row: Record<string, unknown>): ServiceConfigRow {
+  const valorReais = Number(row.valor_reais);
   return {
     id: String(row.id),
     nome: String(row.nome),
     abordagem: String(row.abordagem),
     descricao: String(row.descricao),
     duracaoMinutos: Number(row.duracao_minutos),
-    valorReais: Number(row.valor_reais),
+    valorReais,
     modalidadesAtivas: (row.modalidades_ativas as Modality[]) ?? ['Presencial', 'Online'],
     publicosAtendidos: (row.publicos_atendidos as AudienceGroup[]) ?? [
       'Crianças',
@@ -279,6 +356,7 @@ export function mapServiceRow(row: Record<string, unknown>): ServiceConfigRow {
       'Idosos',
     ],
     diferencial: String(row.diferencial),
+    pacotes: normalizeServicePackages(row.pacotes, valorReais),
     ativo: Boolean(row.ativo),
   };
 }
