@@ -483,6 +483,10 @@ export function App(): React.ReactElement {
     return 'light';
   });
 
+  const appShellRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const pendingScrollSectionRef = useRef<string | null>(null);
+
   const [activeView, setActiveView] = useState<AppView>('public');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState<boolean>(false);
@@ -653,10 +657,63 @@ export function App(): React.ReactElement {
   }, [refreshPublicState, refreshAdminData]);
 
   useEffect(() => {
+    const headerEl = headerRef.current;
+    const shellEl = appShellRef.current;
+    if (!headerEl || !shellEl) return;
+
+    const syncHeaderHeight = () => {
+      const height = Math.round(headerEl.getBoundingClientRect().height);
+      if (height > 0) {
+        shellEl.style.setProperty('--header-height', `${height}px`);
+      }
+    };
+
+    syncHeaderHeight();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(syncHeaderHeight);
+      observer.observe(headerEl);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', syncHeaderHeight);
+    return () => window.removeEventListener('resize', syncHeaderHeight);
+  }, []);
+
+  const performScrollToSection = useCallback((sectionId: string) => {
+    if (sectionId === 'inicio') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const target = document.getElementById(sectionId);
+    if (!target) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const headerHeight = headerRef.current?.getBoundingClientRect().height ?? 71;
+    const targetTop = Math.max(
+      0,
+      Math.round(window.scrollY + target.getBoundingClientRect().top - headerHeight)
+    );
+    window.scrollTo({ top: targetTop, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
     if (activeView === 'public') {
       AOS.refresh();
+      const pendingId = pendingScrollSectionRef.current;
+      if (pendingId) {
+        pendingScrollSectionRef.current = null;
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            performScrollToSection(pendingId);
+          });
+        });
+      }
     }
-  }, [activeView]);
+  }, [activeView, performScrollToSection]);
 
   useEffect(() => {
     saveStorage(STORAGE_KEYS.theme, theme);
@@ -767,16 +824,15 @@ export function App(): React.ReactElement {
 
   /* ---------- Handlers de Navegação ---------- */
   const scrollToSection = (sectionId: string) => {
-    setActiveView('public');
     setMobileMenuOpen(false);
-    window.setTimeout(() => {
-      const target = document.getElementById(sectionId);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    }, 60);
+    if (activeView !== 'public') {
+      pendingScrollSectionRef.current = sectionId;
+      setActiveView('public');
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      performScrollToSection(sectionId);
+    });
   };
 
   const pushAdminNotification = useCallback(
@@ -1490,21 +1546,16 @@ export function App(): React.ReactElement {
      ========================================================================== */
 
   return (
-    <div className={styles.appShell} data-theme={theme}>
+    <div ref={appShellRef} className={styles.appShell} data-theme={theme}>
       <a href="#conteudo-principal" className={styles.skipLink}>
         Ir para o conteúdo principal
       </a>
 
       {/* ---------- HEADER GLOBAL ---------- */}
-      <header className={styles.header}>
+      <header ref={headerRef} className={styles.header}>
         <div className={styles.container}>
           <div className={styles.headerInner}>
-            <BrandIdentity
-              onClick={() => {
-                setActiveView('public');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
+            <BrandIdentity onClick={() => scrollToSection('inicio')} />
 
             <nav className={styles.desktopNav} aria-label="Navegação principal">
               <button type="button" className={styles.navLink} onClick={() => scrollToSection('inicio')}>
@@ -1623,6 +1674,7 @@ export function App(): React.ReactElement {
                 onClick={() => {
                   setActiveView(activeView === 'public' ? 'admin' : 'public');
                   setMobileMenuOpen(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
                 <i className="bx bx-grid-alt" aria-hidden="true" />{' '}
