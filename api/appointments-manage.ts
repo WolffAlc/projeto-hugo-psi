@@ -7,6 +7,7 @@ import {
   handleApiError,
   isDatabaseConfigured,
   mapAppointmentRow,
+  matchesPatientContact,
   sendEmailNotification,
 } from './_lib/db';
 
@@ -16,19 +17,6 @@ interface ManageBody {
   contato?: string;
   novaDataISO?: string;
   novoHorario?: string;
-}
-
-function matchesPatientContact(
-  storedEmail: string,
-  storedPhone: string,
-  providedContact: string
-): boolean {
-  const normalized = providedContact.trim().toLowerCase();
-  if (!normalized) return false;
-  if (storedEmail.trim().toLowerCase() === normalized) return true;
-  const cleanStored = storedPhone.replace(/\D/g, '');
-  const cleanInput = normalized.replace(/\D/g, '');
-  return cleanInput.length >= 6 && cleanStored.includes(cleanInput);
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {

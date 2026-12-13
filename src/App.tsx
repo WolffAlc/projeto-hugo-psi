@@ -97,6 +97,10 @@ interface AppointmentRequest {
   pagamentoStatus: PaymentStatus;
   valorReais: number;
   pacoteNome?: string;
+  paymentProvider?: string;
+  paymentId?: string;
+  paymentUrl?: string;
+  pagoEmISO?: string | null;
   observacaoLogistica: string;
   criadoEmISO: string;
   atualizadoEmISO: string;
@@ -120,7 +124,7 @@ interface AdminNotification {
   id: string;
   titulo: string;
   descricao: string;
-  tipo: 'agendamento' | 'remarcacao' | 'cancelamento' | 'contato';
+  tipo: 'agendamento' | 'remarcacao' | 'cancelamento' | 'contato' | 'pagamento';
   lida: boolean;
   criadoEmISO: string;
 }
@@ -364,9 +368,9 @@ const FAQ_ITEMS: Array<{ pergunta: string; resposta: string }> = [
       'O atendimento presencial acontece em Limoeiro-PE (Rua Coronel Manoel de Aquino, 359, em frente à AABB). O atendimento online é realizado por videochamada em ambiente reservado, mantendo o mesmo sigilo profissional e a mesma duração de 60 minutos.',
   },
   {
-    pergunta: 'Posso remarcar ou cancelar minha solicitação pela plataforma?',
+    pergunta: 'Posso acompanhar, pagar, remarcar ou cancelar minha solicitação pela plataforma?',
     resposta:
-      'Sim. Na aba "Remarcar ou Cancelar" da seção de agendamento, basta informar o seu código de protocolo e o telefone ou e-mail utilizado na solicitação para solicitar uma nova data/horário ou cancelar.',
+      'Sim. Na aba "Acompanhar, Pagar ou Remarcar" da seção de agendamento, basta informar o seu código de protocolo e o telefone ou e-mail utilizado. Após a confirmação do horário, o botão de pagamento (Pix ou Cartão) também é liberado nessa mesma área.',
   },
   {
     pergunta: 'Meus dados enviados nos formulários estão protegidos?',
@@ -628,6 +632,7 @@ export function App(): React.ReactElement {
   const [lookupProtocol, setLookupProtocol] = useState<string>('');
   const [lookupContact, setLookupContact] = useState<string>('');
   const [foundAppointment, setFoundAppointment] = useState<AppointmentRequest | null>(null);
+  const [paymentLoading, setPaymentLoading] = useState<boolean>(false);
   const [rescheduleDate, setRescheduleDate] = useState<string>(() => getNextBusinessDayISO());
   const [rescheduleTime, setRescheduleTime] = useState<string>('');
 
@@ -706,6 +711,26 @@ export function App(): React.ReactElement {
     }
   }, []);
 
+  const performScrollToSection = useCallback((sectionId: string) => {
+    if (sectionId === 'inicio') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const target = document.getElementById(sectionId);
+    if (!target) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const headerHeight = headerRef.current?.getBoundingClientRect().height ?? 71;
+    const targetTop = Math.max(
+      0,
+      Math.round(window.scrollY + target.getBoundingClientRect().top - headerHeight)
+    );
+    window.scrollTo({ top: targetTop, behavior: 'smooth' });
+  }, []);
+
   useEffect(() => {
     AOS.init({
       duration: 650,
@@ -749,7 +774,41 @@ export function App(): React.ReactElement {
         // Ignora silenciosamente se estiver offline
       }
     })();
-  }, [refreshPublicState, refreshAdminData]);
+
+    const params = new URLSearchParams(window.location.search);
+    const paymentResult = params.get('pagamento');
+    const returnedProtocol = params.get('protocolo');
+    if (paymentResult) {
+      setBookingTab('gerenciar');
+      if (returnedProtocol) {
+        setLookupProtocol(returnedProtocol.toUpperCase());
+      }
+      if (paymentResult === 'sucesso') {
+        notify(
+          'success',
+          'Pagamento aprovado! Consulte seu protocolo abaixo para acompanhar a confirmação.'
+        );
+      } else if (paymentResult === 'pendente') {
+        notify(
+          'info',
+          'Pagamento em processamento. Assim que for compensado, o status será atualizado automaticamente.'
+        );
+      } else {
+        notify(
+          'error',
+          'O pagamento não foi concluído. Você pode tentar novamente abaixo.'
+        );
+      }
+      params.delete('pagamento');
+      params.delete('protocolo');
+      const remaining = params.toString();
+      const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}#agendamento`;
+      window.history.replaceState({}, '', nextUrl);
+      window.setTimeout(() => {
+        performScrollToSection('agendamento');
+      }, 250);
+    }
+  }, [refreshPublicState, refreshAdminData, notify, performScrollToSection]);
 
   useEffect(() => {
     if (activeView !== 'public' || PROFESSIONAL_INFO.fotosSobre.length <= 1) return;
@@ -781,26 +840,6 @@ export function App(): React.ReactElement {
 
     window.addEventListener('resize', syncHeaderHeight);
     return () => window.removeEventListener('resize', syncHeaderHeight);
-  }, []);
-
-  const performScrollToSection = useCallback((sectionId: string) => {
-    if (sectionId === 'inicio') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    const target = document.getElementById(sectionId);
-    if (!target) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    const headerHeight = headerRef.current?.getBoundingClientRect().height ?? 71;
-    const targetTop = Math.max(
-      0,
-      Math.round(window.scrollY + target.getBoundingClientRect().top - headerHeight)
-    );
-    window.scrollTo({ top: targetTop, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
@@ -1204,6 +1243,99 @@ export function App(): React.ReactElement {
     notify('info', `Solicitação ${match.protocolo} localizada.`);
   };
 
+  const handleRefreshLookupAppointment = async () => {
+    if (!foundAppointment) return;
+    if (apiMode === 'cloud') {
+      const { ok, data } = await apiRequest<{ appointment?: AppointmentRequest }>(
+        '/api/appointments-manage',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'lookup',
+            protocolo: foundAppointment.protocolo,
+            contato: lookupContact.trim() || foundAppointment.pacienteEmail,
+          }),
+        }
+      );
+      if (ok && data.appointment) {
+        setFoundAppointment(data.appointment);
+        notify('info', 'Status atualizado.');
+      }
+      return;
+    }
+    const localMatch = appointments.find((a) => a.id === foundAppointment.id);
+    if (localMatch) {
+      setFoundAppointment(localMatch);
+      notify('info', 'Status atualizado.');
+    }
+  };
+
+  const handlePayAppointment = async () => {
+    if (!foundAppointment) return;
+    if (foundAppointment.status !== 'confirmada') {
+      notify(
+        'info',
+        'O pagamento é liberado somente após a confirmação manual do horário pelo psicólogo.'
+      );
+      return;
+    }
+    if (foundAppointment.pagamentoStatus === 'pago') {
+      notify('success', 'Esta consulta já consta como paga.');
+      return;
+    }
+
+    if (apiMode !== 'cloud') {
+      notify(
+        'info',
+        'No modo de pré-visualização local, o checkout do Mercado Pago é ativado quando publicado com DATABASE_URL e MP_ACCESS_TOKEN.'
+      );
+      return;
+    }
+
+    if (foundAppointment.paymentUrl) {
+      window.open(foundAppointment.paymentUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    setPaymentLoading(true);
+    try {
+      const { ok, data } = await apiRequest<{
+        paymentUrl?: string;
+        alreadyPaid?: boolean;
+        appointment?: AppointmentRequest;
+      }>('/api/payments-create', {
+        method: 'POST',
+        body: JSON.stringify({
+          protocolo: foundAppointment.protocolo,
+          contato: lookupContact.trim() || foundAppointment.pacienteEmail,
+        }),
+      });
+
+      if (data.appointment) {
+        setFoundAppointment(data.appointment);
+      }
+
+      if (data.alreadyPaid) {
+        notify('success', 'Esta consulta já foi paga.');
+        return;
+      }
+
+      if (!ok || !data.paymentUrl) {
+        notify(
+          'error',
+          data.message || 'Não foi possível iniciar o pagamento online agora. Fale pelo WhatsApp.'
+        );
+        return;
+      }
+
+      window.location.href = data.paymentUrl;
+    } catch {
+      notify('error', 'Falha ao conectar com o serviço de pagamento.');
+    } finally {
+      setPaymentLoading(false);
+    }
+  };
+
   const handlePatientReschedule = async () => {
     if (!foundAppointment) return;
     if (foundAppointment.status === 'cancelada' || foundAppointment.status === 'realizada') {
@@ -1418,19 +1550,25 @@ export function App(): React.ReactElement {
 
   const updateAppointmentStatus = async (id: string, status: AppointmentStatus) => {
     if (apiMode === 'cloud') {
-      const { ok, data } = await apiRequest<{ appointment?: AppointmentRequest }>(
-        '/api/admin-data',
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ action: 'update_appointment_status', id, status }),
-        }
-      );
+      const { ok, data } = await apiRequest<{
+        appointment?: AppointmentRequest;
+        paymentWarning?: string;
+      }>('/api/admin-data', {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'update_appointment_status', id, status }),
+      });
       if (!ok) {
         notify('error', data.message || 'Erro ao atualizar status no banco.');
         return;
       }
       await Promise.all([refreshAdminData(), refreshPublicState()]);
-      notify('success', `Status atualizado para "${status}".`);
+      if (data.paymentWarning) {
+        notify('info', data.paymentWarning);
+      } else if (status === 'confirmada' && data.appointment?.paymentUrl) {
+        notify('success', 'Horário confirmado e link de pagamento gerado!');
+      } else {
+        notify('success', `Status atualizado para "${status}".`);
+      }
       return;
     }
 
@@ -1442,6 +1580,32 @@ export function App(): React.ReactElement {
       )
     );
     notify('success', `Status atualizado para "${status}".`);
+  };
+
+  const handleGenerateAdminPaymentLink = async (id: string) => {
+    if (apiMode !== 'cloud') {
+      notify(
+        'info',
+        'A geração de links do Mercado Pago funciona no ambiente conectado ao banco e MP_ACCESS_TOKEN.'
+      );
+      return;
+    }
+
+    const { ok, data } = await apiRequest<{ appointment?: AppointmentRequest }>('/api/admin-data', {
+      method: 'PATCH',
+      body: JSON.stringify({ action: 'generate_payment_link', id }),
+    });
+    if (!ok || !data.appointment) {
+      notify('error', data.message || 'Não foi possível gerar o link de pagamento.');
+      return;
+    }
+    await refreshAdminData();
+    if (data.appointment.paymentUrl && navigator.clipboard) {
+      await navigator.clipboard.writeText(data.appointment.paymentUrl).catch(() => undefined);
+      notify('success', 'Link do Mercado Pago gerado e copiado!');
+    } else {
+      notify('success', 'Link do Mercado Pago gerado!');
+    }
   };
 
   const togglePaymentStatus = async (id: string) => {
@@ -2359,7 +2523,7 @@ export function App(): React.ReactElement {
                     onClick={() => setBookingTab('gerenciar')}
                   >
                     <i className="bx bx-revision" aria-hidden="true" />
-                    Remarcar ou Cancelar
+                    Acompanhar, Pagar ou Remarcar
                   </button>
                 </div>
 
@@ -2679,21 +2843,90 @@ export function App(): React.ReactElement {
                         <div style={{ marginTop: '1.5rem' }} className={styles.summaryBox}>
                           <div className={styles.serviceTopBar} style={{ paddingBottom: '0.7rem' }}>
                             <strong>Protocolo {foundAppointment.protocolo}</strong>
-                            <span
-                              className={`${styles.statusBadge} ${
-                                styles[`status_${foundAppointment.status}`]
-                              }`}
-                            >
-                              {foundAppointment.status}
-                            </span>
+                            <div className={styles.actionRow}>
+                              <span
+                                className={`${styles.statusBadge} ${
+                                  styles[`status_${foundAppointment.status}`]
+                                }`}
+                              >
+                                {foundAppointment.status}
+                              </span>
+                              <span
+                                className={`${styles.statusBadge} ${
+                                  foundAppointment.pagamentoStatus === 'pago'
+                                    ? styles.status_realizada
+                                    : styles.status_pendente
+                                }`}
+                              >
+                                Pagamento: {foundAppointment.pagamentoStatus}
+                              </span>
+                            </div>
                           </div>
                           <p className={styles.pillarText}>
                             Paciente: <strong>{foundAppointment.pacienteNome}</strong> •{' '}
+                            {foundAppointment.pacoteNome || 'Sessão individual'} (
+                            {formatCurrencyBRL(foundAppointment.valorReais)})
+                            <br />
                             {foundAppointment.modalidade} em{' '}
                             <strong>
                               {formatDateBR(foundAppointment.dataISO)} às {foundAppointment.horario}
                             </strong>
                           </p>
+
+                          {foundAppointment.pagamentoStatus === 'pago' ? (
+                            <div className={styles.protocolBanner}>
+                              <strong>
+                                <i className="bx bx-check-circle" aria-hidden="true" /> Pagamento
+                                confirmado!
+                              </strong>
+                              <span>
+                                Sua consulta está garantida para {formatDateBR(foundAppointment.dataISO)} às{' '}
+                                {foundAppointment.horario}.
+                              </span>
+                            </div>
+                          ) : foundAppointment.status === 'confirmada' ? (
+                            <div className={styles.protocolBanner}>
+                              <strong>Horário confirmado! Pagamento liberado</strong>
+                              <span>
+                                Realize o pagamento de{' '}
+                                <strong>{formatCurrencyBRL(foundAppointment.valorReais)}</strong> via{' '}
+                                <strong>Pix ou Cartão</strong> com segurança pelo Mercado Pago (parcelamento com juros da operadora).
+                              </span>
+                              <div className={styles.actionRow}>
+                                <button
+                                  type="button"
+                                  disabled={paymentLoading}
+                                  className={`${styles.btn} ${styles.btnPrimary} ${styles.btnSm}`}
+                                  onClick={() => void handlePayAppointment()}
+                                >
+                                  <i className="bx bx-credit-card" aria-hidden="true" />
+                                  {paymentLoading
+                                    ? 'Abrindo pagamento...'
+                                    : 'Pagar agora (Pix ou Cartão)'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
+                                  onClick={() => void handleRefreshLookupAppointment()}
+                                >
+                                  <i className="bx bx-refresh" aria-hidden="true" />
+                                  Atualizar status
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            foundAppointment.status !== 'cancelada' &&
+                            foundAppointment.status !== 'realizada' && (
+                              <div className={styles.noticeCard}>
+                                <i className="bx bx-time-five" aria-hidden="true" />
+                                <span>
+                                  Aguardando confirmação manual do psicólogo. Assim que o horário for
+                                  confirmado, o pagamento via <strong>Pix ou Cartão</strong> será
+                                  liberado aqui.
+                                </span>
+                              </div>
+                            )
+                          )}
 
                           {foundAppointment.status !== 'cancelada' &&
                             foundAppointment.status !== 'realizada' && (
@@ -3344,11 +3577,42 @@ export function App(): React.ReactElement {
                                       >
                                         .ICS
                                       </button>
+                                      {appt.status === 'confirmada' &&
+                                        appt.pagamentoStatus !== 'pago' &&
+                                        (appt.paymentUrl ? (
+                                          <button
+                                            type="button"
+                                            className={`${styles.btn} ${styles.btnGhost} ${styles.btnSm}`}
+                                            onClick={() => {
+                                              if (navigator.clipboard && appt.paymentUrl) {
+                                                void navigator.clipboard
+                                                  .writeText(appt.paymentUrl)
+                                                  .then(() =>
+                                                    notify('success', 'Link de pagamento copiado!')
+                                                  );
+                                              }
+                                            }}
+                                          >
+                                            <i className="bx bx-copy" aria-hidden="true" /> Copiar link
+                                          </button>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            className={`${styles.btn} ${styles.btnGhost} ${styles.btnSm}`}
+                                            onClick={() => void handleGenerateAdminPaymentLink(appt.id)}
+                                          >
+                                            <i className="bx bx-credit-card" aria-hidden="true" /> Gerar link MP
+                                          </button>
+                                        ))}
                                       <a
                                         href={buildWhatsAppLink(
                                           `Olá, ${appt.pacienteNome}! Sobre sua solicitação de psicoterapia (${appt.protocolo}) para ${formatDateBR(
                                             appt.dataISO
-                                          )} às ${appt.horario} (${appt.modalidade}):`
+                                          )} às ${appt.horario} (${appt.modalidade})${
+                                            appt.paymentUrl && appt.pagamentoStatus !== 'pago'
+                                              ? `\n\nLink para pagamento (Pix ou Cartão): ${appt.paymentUrl}`
+                                              : ':'
+                                          }`
                                         )}
                                         target="_blank"
                                         rel="noopener noreferrer"
@@ -3526,8 +3790,8 @@ export function App(): React.ReactElement {
                       </div>
 
                       <p className={styles.pillarText} style={{ marginBottom: '1rem' }}>
-                        Nota (2ª etapa): integração com gateway de pagamento online prevista para a
-                        próxima fase; atualmente o registro de pagamento é controlado manualmente.
+                        Pagamentos via Mercado Pago (Pix ou Cartão após confirmação) são baixados
+                        automaticamente pelo webhook; você também pode alternar manualmente abaixo.
                       </p>
 
                       {appointments.length > 0 && (
@@ -3545,7 +3809,17 @@ export function App(): React.ReactElement {
                             <tbody>
                               {appointments.map((appt) => (
                                 <tr key={appt.id}>
-                                  <td>{appt.pacienteNome}</td>
+                                  <td>
+                                    <strong>{appt.pacienteNome}</strong>
+                                    <br />
+                                    <small>{appt.protocolo}</small>
+                                    {appt.pacoteNome && (
+                                      <>
+                                        {' '}
+                                        • <small>{appt.pacoteNome}</small>
+                                      </>
+                                    )}
+                                  </td>
                                   <td>{formatDateBR(appt.dataISO)}</td>
                                   <td>{formatCurrencyBRL(appt.valorReais)}</td>
                                   <td>
@@ -3558,15 +3832,33 @@ export function App(): React.ReactElement {
                                     >
                                       {appt.pagamentoStatus}
                                     </span>
+                                    {appt.paymentProvider && appt.pagamentoStatus === 'pago' && (
+                                      <>
+                                        <br />
+                                        <small>via {appt.paymentProvider}</small>
+                                      </>
+                                    )}
                                   </td>
                                   <td>
-                                    <button
-                                      type="button"
-                                      className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
-                                      onClick={() => togglePaymentStatus(appt.id)}
-                                    >
-                                      Alternar pago/pendente
-                                    </button>
+                                    <div className={styles.actionRow}>
+                                      <button
+                                        type="button"
+                                        className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
+                                        onClick={() => togglePaymentStatus(appt.id)}
+                                      >
+                                        Alternar pago/pendente
+                                      </button>
+                                      {appt.status === 'confirmada' &&
+                                        appt.pagamentoStatus !== 'pago' && (
+                                          <button
+                                            type="button"
+                                            className={`${styles.btn} ${styles.btnGhost} ${styles.btnSm}`}
+                                            onClick={() => void handleGenerateAdminPaymentLink(appt.id)}
+                                          >
+                                            {appt.paymentUrl ? 'Atualizar link MP' : 'Gerar link MP'}
+                                          </button>
+                                        )}
+                                    </div>
                                   </td>
                                 </tr>
                               ))}

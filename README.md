@@ -17,7 +17,7 @@ Plataforma profissional e painel administrativo desenvolvida em **React + TypeSc
 ### Requisitos Pendentes / Segunda Etapa
 - **Instagram profissional:** Perfil `@` / URL ainda não informado (`VITE_INSTAGRAM_URL` no `.env`).
 - **Logotipo definitivo:** Monograma tipográfico `HN` utilizado provisoriamente (`BrandIdentity` em `src/App.tsx`).
-- **Pagamentos online:** Previstos para a segunda etapa (Q51, Q52 e Q58).
+- **Pagamentos online:** Integrados via Mercado Pago Checkout Pro (Pix e Cartão após confirmação manual do psicólogo) quando `MP_ACCESS_TOKEN` estiver configurado.
 - **Domínio próprio:** Ainda não contratado pelo cliente.
 
 ---
@@ -36,6 +36,9 @@ Plataforma profissional e painel administrativo desenvolvida em **React + TypeSc
      - `ADMIN_SESSION_SECRET`: texto aleatório longo para assinatura dos cookies.
      - `RESEND_API_KEY`: (opcional) chave para envio automático de e-mails ao `hugohpsicologo@gmail.com`.
      - `NOTIFICATION_TO_EMAIL`: `hugohpsicologo@gmail.com`
+     - `MP_ACCESS_TOKEN`: (opcional) Access Token de produção do Mercado Pago para liberar Pix e Cartão após confirmação.
+     - `MP_WEBHOOK_SECRET`: (opcional) chave secreta de assinatura do webhook do Mercado Pago.
+     - `PUBLIC_SITE_URL`: URL pública do site (ex.: `https://hugopsicologo.netlify.app`).
      - `VITE_INSTAGRAM_URL`: URL do Instagram profissional quando definido.
 3. **Alternativa na Vercel:** funciona nativamente com `api/*.ts` e `vercel.json` usando as mesmas variáveis de ambiente.
 

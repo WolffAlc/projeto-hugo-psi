@@ -54,6 +54,10 @@ export interface AppointmentRow {
   pagamentoStatus: PaymentStatus;
   valorReais: number;
   pacoteNome?: string;
+  paymentProvider?: string;
+  paymentId?: string;
+  paymentUrl?: string;
+  pagoEmISO?: string | null;
   observacaoLogistica: string;
   criadoEmISO: string;
   atualizadoEmISO: string;
@@ -73,7 +77,7 @@ export interface AdminNotificationRow {
   id: string;
   titulo: string;
   descricao: string;
-  tipo: 'agendamento' | 'remarcacao' | 'cancelamento' | 'contato';
+  tipo: 'agendamento' | 'remarcacao' | 'cancelamento' | 'contato' | 'pagamento';
   lida: boolean;
   criadoEmISO: string;
 }
@@ -209,13 +213,21 @@ export async function ensureSchema(): Promise<void> {
           pagamento_status TEXT NOT NULL DEFAULT 'pendente',
           valor_reais NUMERIC(10, 2) NOT NULL DEFAULT 120.00,
           pacote_nome TEXT NOT NULL DEFAULT 'Sessão individual',
+          payment_provider TEXT NOT NULL DEFAULT '',
+          payment_id TEXT NOT NULL DEFAULT '',
+          payment_url TEXT NOT NULL DEFAULT '',
+          pago_em_iso TIMESTAMPTZ NULL,
           observacao_logistica TEXT NOT NULL DEFAULT '',
           criado_em_iso TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           atualizado_em_iso TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
 
         ALTER TABLE appointments
-          ADD COLUMN IF NOT EXISTS pacote_nome TEXT NOT NULL DEFAULT 'Sessão individual';
+          ADD COLUMN IF NOT EXISTS pacote_nome TEXT NOT NULL DEFAULT 'Sessão individual',
+          ADD COLUMN IF NOT EXISTS payment_provider TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS payment_id TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS payment_url TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS pago_em_iso TIMESTAMPTZ NULL;
 
         CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_active_slot
           ON appointments (data_iso, horario)
@@ -333,6 +345,10 @@ export function mapAppointmentRow(row: Record<string, unknown>): AppointmentRow 
     pagamentoStatus: String(row.pagamento_status) as PaymentStatus,
     valorReais: Number(row.valor_reais),
     pacoteNome: row.pacote_nome ? String(row.pacote_nome) : 'Sessão individual',
+    paymentProvider: row.payment_provider ? String(row.payment_provider) : '',
+    paymentId: row.payment_id ? String(row.payment_id) : '',
+    paymentUrl: row.payment_url ? String(row.payment_url) : '',
+    pagoEmISO: row.pago_em_iso ? new Date(String(row.pago_em_iso)).toISOString() : null,
     observacaoLogistica: String(row.observacao_logistica ?? ''),
     criadoEmISO: new Date(String(row.criado_em_iso)).toISOString(),
     atualizadoEmISO: new Date(String(row.atualizado_em_iso)).toISOString(),
@@ -453,12 +469,17 @@ export function checkAdminPassword(provided: string): boolean {
 
 /* ---------- Envio Real de E-mail (SMTP Gmail/Nodemailer ou Resend API) ---------- */
 
-export async function sendEmailNotification(params: {
+export async function sendEmailToRecipient(params: {
+  to: string;
   subject: string;
   html: string;
   replyTo?: string;
 }): Promise<{ sent: boolean; reason?: string }> {
-  const toAddress = process.env.NOTIFICATION_TO_EMAIL?.trim() || PROFESSIONAL_EMAIL;
+  const toAddress = params.to.trim();
+  if (!toAddress) {
+    return { sent: false, reason: 'RECIPIENT_MISSING' };
+  }
+
   const smtpUser = process.env.SMTP_USER?.trim();
   const smtpPass = process.env.SMTP_PASS?.trim();
 
@@ -519,6 +540,181 @@ export async function sendEmailNotification(params: {
   }
 
   return { sent: true };
+}
+
+export async function sendEmailNotification(params: {
+  subject: string;
+  html: string;
+  replyTo?: string;
+}): Promise<{ sent: boolean; reason?: string }> {
+  const toAddress = process.env.NOTIFICATION_TO_EMAIL?.trim() || PROFESSIONAL_EMAIL;
+  return sendEmailToRecipient({
+    to: toAddress,
+    subject: params.subject,
+    html: params.html,
+    replyTo: params.replyTo,
+  });
+}
+
+/* ---------- Utilitários Compartilhados e Integração Mercado Pago ---------- */
+
+export function matchesPatientContact(
+  storedEmail: string,
+  storedPhone: string,
+  providedContact: string
+): boolean {
+  const normalized = providedContact.trim().toLowerCase();
+  if (!normalized) return false;
+  if (storedEmail.trim().toLowerCase() === normalized) return true;
+  const cleanStored = storedPhone.replace(/\D/g, '');
+  const cleanInput = normalized.replace(/\D/g, '');
+  return cleanInput.length >= 6 && cleanStored.includes(cleanInput);
+}
+
+export function getPublicSiteUrl(req?: VercelRequest): string {
+  const envUrl =
+    process.env.PUBLIC_SITE_URL?.trim() ||
+    process.env.URL?.trim() ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.trim()}` : '');
+  if (envUrl) {
+    return envUrl.replace(/\/$/, '');
+  }
+
+  const hostHeader = req?.headers?.host;
+  if (hostHeader) {
+    const host = Array.isArray(hostHeader) ? hostHeader[0] : hostHeader;
+    const protoHeader = req?.headers?.['x-forwarded-proto'];
+    const proto = Array.isArray(protoHeader)
+      ? protoHeader[0]
+      : protoHeader || (host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https');
+    return `${proto}://${host}`.replace(/\/$/, '');
+  }
+
+  return 'https://hugopsicologo.netlify.app';
+}
+
+export function isMercadoPagoConfigured(): boolean {
+  return Boolean(process.env.MP_ACCESS_TOKEN?.trim());
+}
+
+export async function createMercadoPagoPreference(
+  appointment: AppointmentRow,
+  baseUrl: string
+): Promise<{ preferenceId: string; initPoint: string }> {
+  const accessToken = process.env.MP_ACCESS_TOKEN?.trim();
+  if (!accessToken) {
+    throw new Error('MP_ACCESS_TOKEN_NOT_CONFIGURED');
+  }
+
+  const cleanBase = baseUrl.replace(/\/$/, '');
+  const unitPrice = Number(Number(appointment.valorReais || 120).toFixed(2));
+  const protocolEncoded = encodeURIComponent(appointment.protocolo);
+
+  const payload: Record<string, unknown> = {
+    items: [
+      {
+        id: appointment.protocolo,
+        title: `Atendimento psicológico — Protocolo ${appointment.protocolo}`,
+        quantity: 1,
+        currency_id: 'BRL',
+        unit_price: unitPrice,
+      },
+    ],
+    payer: {
+      name: appointment.pacienteNome,
+      email: appointment.pacienteEmail,
+    },
+    external_reference: appointment.protocolo,
+    statement_descriptor: 'HUGOPSI',
+    notification_url: `${cleanBase}/api/payments-webhook`,
+    back_urls: {
+      success: `${cleanBase}/?pagamento=sucesso&protocolo=${protocolEncoded}#agendamento`,
+      pending: `${cleanBase}/?pagamento=pendente&protocolo=${protocolEncoded}#agendamento`,
+      failure: `${cleanBase}/?pagamento=falha&protocolo=${protocolEncoded}#agendamento`,
+    },
+  };
+
+  if (cleanBase.startsWith('https://')) {
+    payload.auto_return = 'approved';
+  }
+
+  const response = await fetch('https://api.mercadopago.com/checkout/preferences', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`MP_PREFERENCE_HTTP_${response.status}: ${detail}`);
+  }
+
+  const data = (await response.json()) as {
+    id?: string;
+    init_point?: string;
+    sandbox_init_point?: string;
+  };
+
+  const initPoint = data.init_point || data.sandbox_init_point;
+  if (!data.id || !initPoint) {
+    throw new Error('MP_PREFERENCE_INVALID_RESPONSE');
+  }
+
+  return {
+    preferenceId: data.id,
+    initPoint,
+  };
+}
+
+export interface MercadoPagoPaymentInfo {
+  id: string;
+  status: string;
+  statusDetail: string;
+  externalReference: string;
+  transactionAmount: number;
+  paymentMethodId: string;
+}
+
+export async function fetchMercadoPagoPayment(paymentId: string): Promise<MercadoPagoPaymentInfo> {
+  const accessToken = process.env.MP_ACCESS_TOKEN?.trim();
+  if (!accessToken) {
+    throw new Error('MP_ACCESS_TOKEN_NOT_CONFIGURED');
+  }
+
+  const response = await fetch(
+    `https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`MP_PAYMENT_HTTP_${response.status}: ${detail}`);
+  }
+
+  const data = (await response.json()) as {
+    id?: string | number;
+    status?: string;
+    status_detail?: string;
+    external_reference?: string;
+    transaction_amount?: number;
+    payment_method_id?: string;
+  };
+
+  return {
+    id: String(data.id ?? paymentId),
+    status: String(data.status ?? ''),
+    statusDetail: String(data.status_detail ?? ''),
+    externalReference: String(data.external_reference ?? ''),
+    transactionAmount: Number(data.transaction_amount ?? 0),
+    paymentMethodId: String(data.payment_method_id ?? ''),
+  };
 }
 
 export function handleApiError(res: VercelResponse, err: unknown): void {

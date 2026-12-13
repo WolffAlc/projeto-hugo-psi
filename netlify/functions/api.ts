@@ -5,6 +5,8 @@ import appointmentsManageHandler from '../../api/appointments-manage';
 import contactHandler from '../../api/contact';
 import adminAuthHandler from '../../api/admin-auth';
 import adminDataHandler from '../../api/admin-data';
+import paymentsCreateHandler from '../../api/payments-create';
+import paymentsWebhookHandler from '../../api/payments-webhook';
 
 type ApiHandler = (req: VercelRequest, res: VercelResponse) => Promise<void> | void;
 
@@ -15,6 +17,8 @@ const ROUTES: Record<string, ApiHandler> = {
   contact: contactHandler,
   'admin-auth': adminAuthHandler,
   'admin-data': adminDataHandler,
+  'payments-create': paymentsCreateHandler,
+  'payments-webhook': paymentsWebhookHandler,
 };
 
 function extractRouteName(pathname: string): string {

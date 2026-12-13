@@ -1,14 +1,18 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import {
+  createMercadoPagoPreference,
   ensureSchema,
   generateId,
   getPool,
+  getPublicSiteUrl,
   handleApiError,
   isAdminAuthenticated,
   isDatabaseConfigured,
+  isMercadoPagoConfigured,
   mapAppointmentRow,
   mapServiceRow,
   normalizeServicePackages,
+  sendEmailToRecipient,
   type AdminNotificationRow,
   type AdminPatientRow,
   type AppointmentStatus,
@@ -22,6 +26,7 @@ import {
 type AdminPatchBody =
   | { action: 'update_appointment_status'; id: string; status: AppointmentStatus }
   | { action: 'toggle_payment_status'; id: string; pagamentoStatus: PaymentStatus }
+  | { action: 'generate_payment_link'; id: string }
   | {
       action: 'add_patient';
       nome: string;
@@ -128,8 +133,123 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           res.status(404).json({ error: 'NOT_FOUND' });
           return;
         }
+
+        let appointment = mapAppointmentRow(result.rows[0] as Record<string, unknown>);
+        let paymentWarning: string | undefined;
+
+        if (body.status === 'confirmada') {
+          if (
+            appointment.pagamentoStatus !== 'pago' &&
+            !appointment.paymentUrl &&
+            isMercadoPagoConfigured()
+          ) {
+            try {
+              const { initPoint } = await createMercadoPagoPreference(
+                appointment,
+                getPublicSiteUrl(req)
+              );
+              const payUpdate = await pool.query(
+                `
+                UPDATE appointments
+                SET payment_provider = 'mercadopago',
+                    payment_url = $2,
+                    atualizado_em_iso = NOW()
+                WHERE id = $1
+                RETURNING *
+                `,
+                [appointment.id, initPoint]
+              );
+              appointment = mapAppointmentRow(payUpdate.rows[0] as Record<string, unknown>);
+            } catch (mpErr) {
+              console.error('[MercadoPago Preference Error]', mpErr);
+              paymentWarning =
+                'Horário confirmado, mas não foi possível gerar o link do Mercado Pago automaticamente.';
+            }
+          }
+
+          if (appointment.pacienteEmail) {
+            const siteUrl = getPublicSiteUrl(req);
+            const paymentBlock =
+              appointment.pagamentoStatus === 'pago'
+                ? `<p><strong>Pagamento:</strong> Já confirmado.</p>`
+                : appointment.paymentUrl
+                  ? `<p><strong>Pagamento (Pix ou Cartão):</strong> <a href="${appointment.paymentUrl}" target="_blank" rel="noopener noreferrer">Clique aqui para pagar com segurança pelo Mercado Pago</a></p>`
+                  : `<p>Para acompanhar ou realizar o pagamento quando liberado, acesse <a href="${siteUrl}/#agendamento">${siteUrl}/#agendamento</a> na aba <em>Acompanhar / Pagar</em> com seu protocolo <strong>${appointment.protocolo}</strong>.</p>`;
+
+            await sendEmailToRecipient({
+              to: appointment.pacienteEmail,
+              subject: `[Consulta Confirmada] ${appointment.protocolo} — Hugo Henrique (Psicólogo)`,
+              html: `
+                <h2>Horário confirmado!</h2>
+                <p>Olá, <strong>${appointment.pacienteNome}</strong>.</p>
+                <p>Sua solicitação de atendimento psicológico foi confirmada:</p>
+                <ul>
+                  <li><strong>Protocolo:</strong> ${appointment.protocolo}</li>
+                  <li><strong>Plano:</strong> ${appointment.pacoteNome || 'Sessão individual'}</li>
+                  <li><strong>Modalidade:</strong> ${appointment.modalidade}</li>
+                  <li><strong>Data e horário:</strong> ${appointment.dataISO} às ${appointment.horario}</li>
+                  <li><strong>Valor:</strong> R$ ${appointment.valorReais.toFixed(2).replace('.', ',')}</li>
+                </ul>
+                ${paymentBlock}
+                <p>Atenciosamente,<br/>Hugo Henrique Amâncio Nascimento • CRP 02/34808</p>
+              `,
+            }).catch((err) => {
+              console.error('[Patient Confirmation Email Error]', err);
+            });
+          }
+        }
+
         res.status(200).json({
-          appointment: mapAppointmentRow(result.rows[0] as Record<string, unknown>),
+          appointment,
+          paymentWarning,
+        });
+        return;
+      }
+
+      if (body.action === 'generate_payment_link') {
+        const currentRes = await pool.query(`SELECT * FROM appointments WHERE id = $1 LIMIT 1`, [
+          body.id,
+        ]);
+        if (currentRes.rows.length === 0) {
+          res.status(404).json({ error: 'NOT_FOUND' });
+          return;
+        }
+
+        const current = mapAppointmentRow(currentRes.rows[0] as Record<string, unknown>);
+        if (current.status !== 'confirmada') {
+          res.status(409).json({
+            error: 'AWAITING_CONFIRMATION',
+            message: 'Confirme o horário antes de gerar o link de pagamento.',
+          });
+          return;
+        }
+        if (current.pagamentoStatus === 'pago') {
+          res.status(200).json({ appointment: current });
+          return;
+        }
+        if (!isMercadoPagoConfigured()) {
+          res.status(503).json({
+            error: 'PAYMENT_NOT_CONFIGURED',
+            message: 'Defina MP_ACCESS_TOKEN nas variáveis de ambiente para gerar links do Mercado Pago.',
+          });
+          return;
+        }
+
+        const { initPoint } = await createMercadoPagoPreference(current, getPublicSiteUrl(req));
+        const updatedRes = await pool.query(
+          `
+          UPDATE appointments
+          SET payment_provider = 'mercadopago',
+              payment_url = $2,
+              atualizado_em_iso = NOW()
+          WHERE id = $1
+          RETURNING *
+          `,
+          [current.id, initPoint]
+        );
+
+        res.status(200).json({
+          appointment: mapAppointmentRow(updatedRes.rows[0] as Record<string, unknown>),
         });
         return;
       }
@@ -138,7 +258,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         const result = await pool.query(
           `
           UPDATE appointments
-          SET pagamento_status = $2, atualizado_em_iso = $3::timestamptz
+          SET pagamento_status = $2,
+              pago_em_iso = CASE WHEN $2 = 'pago' THEN COALESCE(pago_em_iso, $3::timestamptz) ELSE NULL END,
+              atualizado_em_iso = $3::timestamptz
           WHERE id = $1
           RETURNING *
           `,

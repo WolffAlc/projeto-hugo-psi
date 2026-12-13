@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS appointments (
   pagamento_status TEXT NOT NULL DEFAULT 'pendente',
   valor_reais NUMERIC(10, 2) NOT NULL DEFAULT 120.00,
   pacote_nome TEXT NOT NULL DEFAULT 'Sessão individual',
+  payment_provider TEXT NOT NULL DEFAULT '',
+  payment_id TEXT NOT NULL DEFAULT '',
+  payment_url TEXT NOT NULL DEFAULT '',
+  pago_em_iso TIMESTAMPTZ NULL,
   observacao_logistica TEXT NOT NULL DEFAULT '',
   criado_em_iso TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   atualizado_em_iso TIMESTAMPTZ NOT NULL DEFAULT NOW()

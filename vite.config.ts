@@ -42,6 +42,8 @@ function vercelApiDevBridge(): Plugin {
           'contact',
           'admin-auth',
           'admin-data',
+          'payments-create',
+          'payments-webhook',
         ]);
 
         if (!allowedRoutes.has(routeName)) {
