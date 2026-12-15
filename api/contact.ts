@@ -39,7 +39,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   try {
     const emailResult = await sendEmailNotification({
-      subject: `[Contato Site] ${assunto} — ${nome}`,
+      subject: `Mensagem pelo site: ${assunto} — ${nome}`,
       replyTo: email,
       html: `
         <h2>Nova mensagem de contato</h2>

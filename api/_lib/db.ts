@@ -97,19 +97,19 @@ export const DEFAULT_SERVICE_PACKAGES: ServicePackageRow[] = [
   },
   {
     id: 'mensal-4',
-    nome: 'Pacote mensal (4 sessões)',
+    nome: 'Pacote (4 sessões)',
     sessoes: 4,
     valorReais: 440,
-    descricao: 'Acompanhamento semanal com 4 sessões mensais.',
+    descricao: 'Acompanhamento semanal com 4 sessões.',
     destaque: true,
     ativo: true,
   },
   {
     id: 'mensal-8',
-    nome: 'Pacote mensal (8 sessões)',
+    nome: 'Pacote (8 sessões)',
     sessoes: 8,
     valorReais: 840,
-    descricao: 'Acompanhamento intensivo com 8 sessões mensais.',
+    descricao: 'Acompanhamento intensivo com 8 sessões.',
     destaque: false,
     ativo: true,
   },
@@ -469,16 +469,58 @@ export function checkAdminPassword(provided: string): boolean {
 
 /* ---------- Envio Real de E-mail (SMTP Gmail/Nodemailer ou Resend API) ---------- */
 
+function htmlToPlainText(html: string): string {
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<\/(p|div|h1|h2|h3|li|tr)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '- ')
+    .replace(/<a[^>]+href=["']([^"']+)["'][^>]*>(.*?)<\/a>/gi, '$2 ($1)')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function wrapEmailHtml(innerHtml: string): string {
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body style="margin:0;padding:24px;background-color:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#222831;">
+    <div style="max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #e2e6ea;border-radius:12px;padding:24px;line-height:1.6;font-size:15px;">
+      ${innerHtml}
+      <hr style="border:none;border-top:1px solid #e5e8ec;margin:20px 0;" />
+      <p style="font-size:12px;color:#525b68;margin:0;">
+        Hugo Henrique Amâncio Nascimento • Psicólogo Clínico (CRP 02/34808)<br />
+        Atendimento Presencial em Limoeiro-PE e Online
+      </p>
+    </div>
+  </body>
+</html>`;
+}
+
 export async function sendEmailToRecipient(params: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
   replyTo?: string;
 }): Promise<{ sent: boolean; reason?: string }> {
   const toAddress = params.to.trim();
   if (!toAddress) {
     return { sent: false, reason: 'RECIPIENT_MISSING' };
   }
+
+  const wrappedHtml = wrapEmailHtml(params.html);
+  const plainText =
+    params.text?.trim() ||
+    `${htmlToPlainText(params.html)}\n\n--\nHugo Henrique Amâncio Nascimento • Psicólogo Clínico (CRP 02/34808)`;
 
   const smtpUser = process.env.SMTP_USER?.trim();
   const smtpPass = process.env.SMTP_PASS?.trim();
@@ -498,11 +540,12 @@ export async function sendEmailToRecipient(params: {
       });
 
       await transporter.sendMail({
-        from: `Plataforma Hugo Psicologia <${smtpUser}>`,
+        from: `Hugo Henrique • Psicólogo <${smtpUser}>`,
         to: toAddress,
         replyTo: params.replyTo,
         subject: params.subject,
-        html: params.html,
+        text: plainText,
+        html: wrappedHtml,
       });
       return { sent: true };
     } catch (smtpErr) {
@@ -517,7 +560,7 @@ export async function sendEmailToRecipient(params: {
   }
 
   const fromAddress =
-    process.env.RESEND_FROM_EMAIL?.trim() || 'Plataforma Hugo Psicologia <onboarding@resend.dev>';
+    process.env.RESEND_FROM_EMAIL?.trim() || 'Hugo Henrique • Psicólogo <onboarding@resend.dev>';
 
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -530,7 +573,8 @@ export async function sendEmailToRecipient(params: {
       to: [toAddress],
       reply_to: params.replyTo,
       subject: params.subject,
-      html: params.html,
+      text: plainText,
+      html: wrappedHtml,
     }),
   });
 

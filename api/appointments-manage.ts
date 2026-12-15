@@ -112,7 +112,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       );
 
       await sendEmailNotification({
-        subject: `[Cancelamento] ${updated.protocolo} — ${updated.pacienteNome}`,
+        subject: `Cancelamento de solicitação: ${updated.protocolo} — ${updated.pacienteNome}`,
         html: `<p>O paciente <strong>${updated.pacienteNome}</strong> cancelou a solicitação <strong>${updated.protocolo}</strong> (${updated.dataISO} às ${updated.horario}).</p>`,
       });
 
@@ -181,7 +181,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         );
 
         await sendEmailNotification({
-          subject: `[Remarcação] ${updated.protocolo} — ${updated.pacienteNome}`,
+          subject: `Solicitação de remarcação: ${updated.protocolo} — ${updated.pacienteNome}`,
           html: `<p>O paciente <strong>${updated.pacienteNome}</strong> solicitou remarcação do protocolo <strong>${updated.protocolo}</strong> para <strong>${updated.dataISO} às ${updated.horario}</strong>. Aguarda confirmação manual.</p>`,
         });
 

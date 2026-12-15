@@ -178,7 +178,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
             await sendEmailToRecipient({
               to: appointment.pacienteEmail,
-              subject: `[Consulta Confirmada] ${appointment.protocolo} — Hugo Henrique (Psicólogo)`,
+              subject: `Consulta confirmada: ${appointment.protocolo} — Hugo Henrique`,
               html: `
                 <h2>Horário confirmado!</h2>
                 <p>Olá, <strong>${appointment.pacienteNome}</strong>.</p>

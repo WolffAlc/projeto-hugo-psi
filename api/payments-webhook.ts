@@ -142,7 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     );
 
     await sendEmailNotification({
-      subject: `[Pagamento Confirmado] ${updated.protocolo} — ${updated.pacienteNome}`,
+      subject: `Pagamento confirmado: ${updated.protocolo} — ${updated.pacienteNome}`,
       html: `
         <h2>Pagamento confirmado via Mercado Pago</h2>
         <p><strong>Protocolo:</strong> ${updated.protocolo}</p>

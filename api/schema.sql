@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS service_config (
   modalidades_ativas JSONB NOT NULL DEFAULT '["Presencial", "Online"]'::jsonb,
   publicos_atendidos JSONB NOT NULL DEFAULT '["Crianças", "Adolescentes", "Adultos", "Idosos"]'::jsonb,
   diferencial TEXT NOT NULL,
-  pacotes JSONB NOT NULL DEFAULT '[{"id":"individual","nome":"Sessão individual","sessoes":1,"valorReais":120,"descricao":"Atendimento avulso com duração de 60 minutos, presencial ou online.","destaque":false,"ativo":true},{"id":"mensal-4","nome":"Pacote mensal (4 sessões)","sessoes":4,"valorReais":440,"descricao":"Acompanhamento semanal com 4 sessões mensais (R$ 110,00 por sessão).","destaque":true,"ativo":true},{"id":"mensal-8","nome":"Pacote mensal (8 sessões)","sessoes":8,"valorReais":840,"descricao":"Acompanhamento intensivo com 8 sessões mensais (R$ 105,00 por sessão).","destaque":false,"ativo":true}]'::jsonb,
+  pacotes JSONB NOT NULL DEFAULT '[{"id":"individual","nome":"Sessão individual","sessoes":1,"valorReais":120,"descricao":"Atendimento avulso com duração de 60 minutos, presencial ou online.","destaque":false,"ativo":true},{"id":"mensal-4","nome":"Pacote (4 sessões)","sessoes":4,"valorReais":440,"descricao":"Acompanhamento semanal com 4 sessões.","destaque":true,"ativo":true},{"id":"mensal-8","nome":"Pacote (8 sessões)","sessoes":8,"valorReais":840,"descricao":"Acompanhamento intensivo com 8 sessões.","destaque":false,"ativo":true}]'::jsonb,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

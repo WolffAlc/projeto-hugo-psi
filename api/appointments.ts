@@ -210,7 +210,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       const created = mapAppointmentRow(insertRes.rows[0] as Record<string, unknown>);
 
       const emailResult = await sendEmailNotification({
-        subject: `[Nova Solicitação] ${created.protocolo} — ${created.pacienteNome}`,
+        subject: `Nova solicitação de agendamento: ${created.protocolo} — ${created.pacienteNome}`,
         replyTo: created.pacienteEmail,
         html: `
           <h2>Nova solicitação de agendamento</h2>

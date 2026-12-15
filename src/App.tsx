@@ -220,7 +220,7 @@ const STORAGE_KEYS = {
   appointments: 'hugo_psicologia_appointments_v1',
   patients: 'hugo_psicologia_patients_v1',
   availability: 'hugo_psicologia_availability_v1',
-  service: 'hugo_psicologia_service_v1',
+  service: 'hugo_psicologia_service_v2',
   notifications: 'hugo_psicologia_notifications_v1',
 } as const;
 
@@ -236,19 +236,19 @@ const DEFAULT_SERVICE_PACKAGES: ServicePackage[] = [
   },
   {
     id: 'mensal-4',
-    nome: 'Pacote mensal (4 sessões)',
+    nome: 'Pacote (4 sessões)',
     sessoes: 4,
     valorReais: 440,
-    descricao: 'Acompanhamento semanal com 4 sessões mensais.',
+    descricao: 'Acompanhamento semanal com 4 sessões.',
     destaque: true,
     ativo: true,
   },
   {
     id: 'mensal-8',
-    nome: 'Pacote mensal (8 sessões)',
+    nome: 'Pacote (8 sessões)',
     sessoes: 8,
     valorReais: 840,
-    descricao: 'Acompanhamento intensivo com 8 sessões mensais.',
+    descricao: 'Acompanhamento intensivo com 8 sessões.',
     destaque: false,
     ativo: true,
   },
@@ -2055,7 +2055,7 @@ export function App(): React.ReactElement {
                       </span>
                       <div>
                         <span className={styles.heroMetaLabel}>Abordagem</span>
-                        <span className={styles.heroMetaValue}>TCC • Base científica</span>
+                        <span className={styles.heroMetaValue}>TCC</span>
                       </div>
                     </div>
 
@@ -2286,7 +2286,7 @@ export function App(): React.ReactElement {
                                 <span className={styles.packageSessionsPill}>
                                   {pkg.sessoes === 1
                                     ? '1 sessão'
-                                    : `${pkg.sessoes} sessões / mês`}
+                                    : `${pkg.sessoes} sessões`}
                                 </span>
                                 {pkg.destaque && (
                                   <span className={styles.packageFeaturedBadge}>Recomendado</span>
