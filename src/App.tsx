@@ -652,6 +652,9 @@ export function App(): React.ReactElement {
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
   const [adminAccessInput, setAdminAccessInput] = useState<string>('');
   const [adminTab, setAdminTab] = useState<AdminTab>('dashboard');
+  const [adminBellOpen, setAdminBellOpen] = useState<boolean>(false);
+  const adminBellRef = useRef<HTMLDivElement | null>(null);
+  const [serviceSaving, setServiceSaving] = useState<boolean>(false);
   const [agendaFilter, setAgendaFilter] = useState<AppointmentStatus | 'todas'>('todas');
   const [patientSearch, setPatientSearch] = useState<string>('');
   const [newPatientName, setNewPatientName] = useState<string>('');
@@ -844,6 +847,7 @@ export function App(): React.ReactElement {
 
   useEffect(() => {
     if (activeView === 'public') {
+      setAdminBellOpen(false);
       AOS.refresh();
       const pendingId = pendingScrollSectionRef.current;
       if (pendingId) {
@@ -890,10 +894,14 @@ export function App(): React.ReactElement {
     return activePackages.find((p) => p.id === selectedPackageId) ?? activePackages[0];
   }, [activePackages, selectedPackageId]);
 
-  const singleSessionPrice = useMemo(() => {
+  const featuredHeaderPlan = useMemo(() => {
     const single = activePackages.find((p) => p.sessoes === 1);
-    return single ? single.valorReais : serviceConfig.valorReais;
-  }, [activePackages, serviceConfig.valorReais]);
+    return single ?? activePackages[0] ?? null;
+  }, [activePackages]);
+
+  const singleSessionPrice = useMemo(() => {
+    return featuredHeaderPlan ? featuredHeaderPlan.valorReais : serviceConfig.valorReais;
+  }, [featuredHeaderPlan, serviceConfig.valorReais]);
 
   const dynamicFaqItems = useMemo(() => {
     const packageSummary = activePackages
@@ -925,10 +933,24 @@ export function App(): React.ReactElement {
       if (event.key === 'Escape') {
         setMobileMenuOpen(false);
         setPrivacyModalOpen(false);
+        setAdminBellOpen(false);
+      }
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      if (
+        adminBellRef.current &&
+        event.target instanceof Node &&
+        !adminBellRef.current.contains(event.target)
+      ) {
+        setAdminBellOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
   }, []);
 
   /* ---------- Lógica de Validação Real de Horários contra a Agenda ---------- */
@@ -994,10 +1016,12 @@ export function App(): React.ReactElement {
     [computeDateSlots, rescheduleDate, foundAppointment]
   );
 
-  const unreadNotificationsCount = useMemo(
-    () => notifications.filter((n) => !n.lida).length,
+  const unreadNotifications = useMemo(
+    () => notifications.filter((n) => !n.lida),
     [notifications]
   );
+
+  const unreadNotificationsCount = unreadNotifications.length;
 
   /* ---------- Handlers de Navegação ---------- */
   const scrollToSection = (sectionId: string) => {
@@ -1542,6 +1566,7 @@ export function App(): React.ReactElement {
   };
 
   const handleAdminLock = async () => {
+    setAdminBellOpen(false);
     if (apiMode === 'cloud') {
       await apiRequest('/api/admin-auth', { method: 'DELETE' }).catch(() => undefined);
     }
@@ -1733,20 +1758,56 @@ export function App(): React.ReactElement {
   };
 
   const handleSaveServiceConfig = async () => {
-    if (apiMode === 'cloud') {
-      const { ok, data } = await apiRequest('/api/admin-data', {
-        method: 'PATCH',
-        body: JSON.stringify({ action: 'update_service', service: serviceConfig }),
-      });
-      if (!ok) {
-        notify('error', data.message || 'Erro ao salvar serviço.');
-        return;
-      }
-      await refreshPublicState();
-      notify('success', 'Configurações do serviço salvas no banco de dados.');
+    if (!serviceConfig.nome.trim() || !serviceConfig.descricao.trim()) {
+      notify('error', 'Preencha o nome e a descrição do serviço antes de salvar.');
       return;
     }
-    notify('success', 'Configurações do serviço atualizadas localmente.');
+
+    if (serviceConfig.pacotes.length === 0) {
+      notify('error', 'Cadastre pelo menos 1 plano de consulta.');
+      return;
+    }
+
+    if (serviceConfig.pacotes.some((p) => !p.nome.trim())) {
+      notify('error', 'Todos os planos precisam ter um nome preenchido.');
+      return;
+    }
+
+    if (!serviceConfig.pacotes.some((p) => p.ativo)) {
+      notify('error', 'Mantenha pelo menos 1 plano ativo para exibição no site.');
+      return;
+    }
+
+    const sanitized = normalizeServiceConfig(serviceConfig);
+    setServiceConfig(sanitized);
+
+    if (apiMode === 'cloud') {
+      setServiceSaving(true);
+      try {
+        const { ok, data } = await apiRequest<{
+          ok?: boolean;
+          serviceConfig?: ServiceConfig;
+        }>('/api/admin-data', {
+          method: 'PATCH',
+          body: JSON.stringify({ action: 'update_service', service: sanitized }),
+        });
+        if (!ok) {
+          notify('error', data.message || 'Erro ao salvar serviço.');
+          return;
+        }
+        if (data.serviceConfig) {
+          setServiceConfig(normalizeServiceConfig(data.serviceConfig));
+        }
+        await refreshPublicState();
+        notify('success', 'Serviço e planos salvos no banco de dados.');
+      } catch {
+        notify('error', 'Falha de conexão ao salvar configurações do serviço.');
+      } finally {
+        setServiceSaving(false);
+      }
+      return;
+    }
+    notify('success', 'Serviço e planos atualizados localmente.');
   };
 
   const handleMarkNotificationsRead = async () => {
@@ -1913,11 +1974,6 @@ export function App(): React.ReactElement {
                 <span className={styles.adminLabelDesktop}>
                   {activeView === 'admin' ? 'Ver Site' : 'Painel'}
                 </span>
-                {unreadNotificationsCount > 0 && activeView === 'public' && (
-                  <span className={styles.adminBadgeDot} aria-label={`${unreadNotificationsCount} notificações`}>
-                    {unreadNotificationsCount}
-                  </span>
-                )}
               </button>
 
               <button
@@ -2258,7 +2314,9 @@ export function App(): React.ReactElement {
                         {formatCurrencyBRL(singleSessionPrice)}
                       </span>
                       <span className={styles.servicePriceDuration}>
-                        Sessão avulsa • {serviceConfig.duracaoMinutos} minutos
+                        {featuredHeaderPlan && featuredHeaderPlan.sessoes > 1
+                          ? `${featuredHeaderPlan.nome} • ${featuredHeaderPlan.sessoes} sessões`
+                          : `Sessão avulsa • ${serviceConfig.duracaoMinutos} minutos`}
                       </span>
                     </div>
                   </div>
@@ -3358,6 +3416,71 @@ export function App(): React.ReactElement {
                   </div>
 
                   <div className={styles.actionRow}>
+                    <div ref={adminBellRef} className={styles.adminBellWrap}>
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        aria-label={`Notificações não lidas (${unreadNotificationsCount})`}
+                        aria-expanded={adminBellOpen}
+                        title="Notificações não vistas"
+                        onClick={() => setAdminBellOpen((prev) => !prev)}
+                      >
+                        <i className="bx bx-bell" aria-hidden="true" />
+                        {unreadNotificationsCount > 0 && (
+                          <span className={styles.adminBadgeDot}>{unreadNotificationsCount}</span>
+                        )}
+                      </button>
+
+                      {adminBellOpen && (
+                        <div
+                          className={styles.adminBellDropdown}
+                          role="dialog"
+                          aria-label="Notificações não vistas"
+                        >
+                          <div className={styles.adminBellHeader}>
+                            <strong>Não vistas ({unreadNotificationsCount})</strong>
+                            {unreadNotificationsCount > 0 && (
+                              <button
+                                type="button"
+                                className={styles.footerTextBtn}
+                                onClick={() => void handleMarkNotificationsRead()}
+                              >
+                                Marcar todas como lidas
+                              </button>
+                            )}
+                          </div>
+
+                          {unreadNotifications.length === 0 ? (
+                            <p className={styles.pillarText} style={{ margin: '0.25rem 0' }}>
+                              Nenhuma notificação não vista no momento.
+                            </p>
+                          ) : (
+                            <div className={styles.adminBellList}>
+                              {unreadNotifications.map((notif) => (
+                                <div key={notif.id} className={styles.adminBellItem}>
+                                  <span className={styles.adminBellItemTitle}>{notif.titulo}</span>
+                                  <p className={styles.adminBellItemDesc}>{notif.descricao}</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className={styles.adminBellFooter}>
+                            <button
+                              type="button"
+                              className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSm}`}
+                              onClick={() => {
+                                setAdminTab('notificacoes');
+                                setAdminBellOpen(false);
+                              }}
+                            >
+                              Ver todas as notificações
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
                     <button
                       type="button"
                       className={`${styles.btn} ${styles.btnGhost} ${styles.btnSm}`}
@@ -3950,7 +4073,21 @@ export function App(): React.ReactElement {
                   {/* 6. GERENCIAMENTO DE SERVIÇOS */}
                   {adminTab === 'servicos' && (
                     <div>
-                      <h2 style={{ marginTop: 0 }}>Gerenciamento do Serviço e Pacotes</h2>
+                      <div
+                        className={styles.serviceTopBar}
+                        style={{ marginBottom: '1rem', paddingBottom: '0.8rem' }}
+                      >
+                        <h2 style={{ margin: 0 }}>Gerenciamento do Serviço e Planos</h2>
+                        <button
+                          type="button"
+                          disabled={serviceSaving}
+                          className={`${styles.btn} ${styles.btnPrimary} ${styles.btnSm}`}
+                          onClick={() => void handleSaveServiceConfig()}
+                        >
+                          <i className="bx bx-save" aria-hidden="true" />
+                          {serviceSaving ? 'Salvando...' : 'Salvar alterações'}
+                        </button>
+                      </div>
                       <div className={styles.formGroup}>
                         <label htmlFor="srv-name" className={styles.label}>
                           Nome do serviço
@@ -4091,9 +4228,14 @@ export function App(): React.ReactElement {
                                     <span className={styles.adminPackageComputed}>
                                       {formatCurrencyBRL(perSession)} / sessão
                                     </span>
-                                    {serviceConfig.pacotes.length > 1 && (
                                       <button
                                         type="button"
+                                        disabled={serviceConfig.pacotes.length <= 1}
+                                        title={
+                                          serviceConfig.pacotes.length <= 1
+                                            ? 'Mantenha pelo menos 1 plano cadastrado'
+                                            : 'Excluir este plano'
+                                        }
                                         className={`${styles.btn} ${styles.btnDangerSoft} ${styles.btnSm}`}
                                         onClick={() =>
                                           setServiceConfig((prev) => ({
@@ -4102,9 +4244,8 @@ export function App(): React.ReactElement {
                                           }))
                                         }
                                       >
-                                        Remover
+                                        Excluir
                                       </button>
-                                    )}
                                   </div>
                                 </div>
 
@@ -4286,11 +4427,12 @@ export function App(): React.ReactElement {
                       </label>
                       <button
                         type="button"
+                        disabled={serviceSaving}
                         className={`${styles.btn} ${styles.btnPrimary} ${styles.btnSm}`}
                         onClick={() => void handleSaveServiceConfig()}
                       >
                         <i className="bx bx-save" aria-hidden="true" />
-                        Salvar alterações do serviço
+                        {serviceSaving ? 'Salvando...' : 'Salvar alterações do serviço'}
                       </button>
                     </div>
                   )}

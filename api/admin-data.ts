@@ -327,10 +327,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
       if (body.action === 'update_service') {
         const s = body.service;
-        const normalizedPackages = normalizeServicePackages(s.pacotes, s.valorReais);
+        const nome = String(s?.nome ?? '').trim();
+        const descricao = String(s?.descricao ?? '').trim();
+        const diferencial = String(s?.diferencial ?? '').trim();
+        const duracaoMinutos = Math.max(15, Math.round(Number(s?.duracaoMinutos) || 60));
+        const baseValor = Math.max(0, Number(s?.valorReais) || 0);
+        const modalidadesAtivas: Modality[] =
+          Array.isArray(s?.modalidadesAtivas) && s.modalidadesAtivas.length > 0
+            ? s.modalidadesAtivas.filter((m): m is Modality => m === 'Presencial' || m === 'Online')
+            : ['Presencial', 'Online'];
+
+        if (!nome || !descricao) {
+          res.status(400).json({
+            error: 'INVALID_SERVICE',
+            message: 'Informe o nome e a descrição do serviço.',
+          });
+          return;
+        }
+
+        const normalizedPackages = normalizeServicePackages(s?.pacotes, baseValor);
+        if (!normalizedPackages.some((p) => p.ativo)) {
+          res.status(400).json({
+            error: 'NO_ACTIVE_PACKAGES',
+            message: 'Mantenha pelo menos 1 plano ativo para exibição no site.',
+          });
+          return;
+        }
+
         const singleSessionPkg = normalizedPackages.find((p) => p.sessoes === 1);
-        const syncedValorReais = singleSessionPkg ? singleSessionPkg.valorReais : s.valorReais;
-        await pool.query(
+        const syncedValorReais = singleSessionPkg ? singleSessionPkg.valorReais : baseValor;
+
+        const result = await pool.query(
           `
           UPDATE service_config
           SET nome = $2,
@@ -342,21 +369,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
               pacotes = $8::jsonb,
               ativo = $9,
               updated_at = NOW()
-          WHERE id = 'psicoterapia-tcc'
+          WHERE id = $1
+          RETURNING *
           `,
           [
-            s.id,
-            s.nome,
-            s.descricao,
-            s.duracaoMinutos,
+            'psicoterapia-tcc',
+            nome,
+            descricao,
+            duracaoMinutos,
             syncedValorReais,
-            JSON.stringify(s.modalidadesAtivas),
-            s.diferencial,
+            JSON.stringify(modalidadesAtivas.length > 0 ? modalidadesAtivas : ['Presencial', 'Online']),
+            diferencial,
             JSON.stringify(normalizedPackages),
-            s.ativo,
+            Boolean(s?.ativo),
           ]
         );
-        res.status(200).json({ ok: true });
+
+        if (result.rows.length === 0) {
+          res.status(404).json({
+            error: 'SERVICE_NOT_FOUND',
+            message: 'Configuração de serviço não encontrada.',
+          });
+          return;
+        }
+
+        res.status(200).json({
+          ok: true,
+          serviceConfig: mapServiceRow(result.rows[0] as Record<string, unknown>),
+        });
         return;
       }
 
